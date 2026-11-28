@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SettingsRepository } from '../library/settings-repository';
 import type { TestLibrary } from '../testing/test-library';
 import { createTestLibrary, editedTag } from '../testing/test-library';
+import type { Catalogue } from './catalogue-file';
 import { CatalogueService } from './catalogue-service';
 
 const HEADER =
@@ -21,12 +22,13 @@ describe('CatalogueService', () => {
   let settings: SettingsRepository;
   let changes: number;
 
-  const serviceOf = (): CatalogueService =>
+  const serviceOf = (onContentChanged?: (catalogue: Catalogue | null) => void): CatalogueService =>
     new CatalogueService({
       files: library.files,
       roots: library.roots,
       tags: library.tags,
       settings,
+      ...(onContentChanged === undefined ? {} : { onContentChanged }),
       onChanged: () => {
         changes++;
       },
@@ -107,6 +109,80 @@ describe('CatalogueService', () => {
     expect(await service.entryFor(id)).toBeNull();
     expect(settings.catalogueFile()).toBeNull();
     expect(changes).toBe(2);
+  });
+
+  it('keeps the active and remembered catalogue when its replacement index fails', async () => {
+    const previous = await writeCatalogue([row('/library/old.mp4')], 'old.csv');
+    const next = await writeCatalogue([row('/library/new.mp4')], 'new.csv');
+    const service = serviceOf((catalogue) => {
+      if (catalogue?.path === next) {
+        throw new Error('Cannot build search index');
+      }
+    });
+    await service.choose(previous);
+    await expect(service.choose(next)).rejects.toThrow('Cannot build search index');
+    expect((await service.current())?.path).toBe(previous);
+    expect(settings.catalogueFile()).toBe(previous);
+    expect(changes).toBe(1);
+  });
+
+  it('refreshes search content when only the sibling changes, breaks, recovers or is removed', async () => {
+    const updates: (string | null)[] = [];
+    const service = serviceOf((catalogue) => {
+      updates.push(
+        catalogue === null
+          ? null
+          : (catalogue.rows[0]?.transcript?.[0]?.text ?? 'description only'),
+      );
+    });
+    const file = path.join(dir, 'media_catalogue.csv');
+    const sidecar = path.join(dir, 'transcripts.jsonl');
+    await writeFile(
+      file,
+      `${HEADER},Sample ID,Transcript status\n${row('/library/a.mp4')},clip,full`,
+    );
+    await service.choose(file);
+    const writeSpeech = (text: string): Promise<void> =>
+      writeFile(
+        sidecar,
+        JSON.stringify({
+          mediaId: 'clip',
+          status: 'full',
+          durationSeconds: 5,
+          sourceIdentity: { path: '/library/a.mp4', sizeBytes: 10, mtimeNs: '5000000000' },
+          segments: [{ startSeconds: 1, endSeconds: 2, text }],
+        }),
+      );
+    await writeSpeech('Hello');
+    await service.current();
+    await writeSpeech('Elephant?');
+    await service.current();
+    await writeFile(sidecar, 'bad JSON');
+    expect((await service.status())?.problems[0]).toContain('transcripts.jsonl line 1');
+    await writeSpeech('Goodbye');
+    await service.current();
+    await rm(sidecar);
+    await service.current();
+    service.forget();
+    expect(updates).toEqual([
+      'description only',
+      'Hello',
+      'Elephant?',
+      'description only',
+      'Goodbye',
+      'description only',
+      null,
+    ]);
+  });
+
+  it('discards a pending choice when the library stops', async () => {
+    const file = await writeCatalogue([row('/library/a.jpg')]);
+    const service = serviceOf();
+    const choosing = service.choose(file);
+    service.stop();
+    await expect(choosing).rejects.toThrow('superseded');
+    expect(settings.catalogueFile()).toBeNull();
+    expect(changes).toBe(0);
   });
 
   it('says what the catalogue says of a file, and which of its tags the file has', async () => {

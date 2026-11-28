@@ -130,7 +130,9 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   same only-adds guarantee as a tags export. It leaves out rows of low confidence, rows flagged for
   further review and the category "Needs context or audio review" unless asked, and gives a format
   tag only when a tag (or an alias) already has its name: it never makes one, and its preview
-  lists the most frequent left out.
+  lists the most frequent left out. Library text searches include descriptions and timestamped
+  transcripts from the chosen catalogue. The details panel shows matching passages and can play
+  a video from the start of a spoken match.
 - Terminology: _library folders_ (the roots the user adds), _data folder_, _tags_, _tags export_,
   _selection_, _details panel_, _tags page_, _missing_ and _offline_ files, _indexing_,
   _classification catalogue_ (then _catalogue_), _category_, _subcategory_, _format tags_.

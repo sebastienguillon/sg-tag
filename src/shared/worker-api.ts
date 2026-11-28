@@ -2,6 +2,7 @@ import type {
   CatalogueEntry,
   CatalogueFilters,
   CatalogueStatus,
+  CatalogueTextMatch,
   Diagnostics,
   FileDetails,
   FileSummary,
@@ -128,6 +129,8 @@ export interface LibraryApi {
    * has; `null` when no catalogue is chosen or it does not list the file.
    */
   readonly getCatalogueEntry: (id: number) => CatalogueEntry | null;
+  /** Matching catalogue passages for a selected search result, with seek times for speech. */
+  readonly getCatalogueMatches: (id: number, query: string) => readonly CatalogueTextMatch[];
   /**
    * Gives file `id` the tags among `names` that the classification catalogue suggests for it; other
    * names are passed over. The subcategory comes with its category as its parent tag, as an import

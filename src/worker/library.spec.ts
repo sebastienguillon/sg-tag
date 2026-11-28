@@ -759,8 +759,8 @@ describe('Library', () => {
     await writeFile(
       catalogue,
       [
-        'Source path,Suggested category,Subcategory,Format and secondary tags',
-        `"${file('Pictures', 'a.jpg')}",Animals,Wildlife,phone video;selfie`,
+        'Source path,Suggested category,Subcategory,Format and secondary tags,Visible content',
+        `"${file('Pictures', 'a.jpg')}",Animals,Wildlife,phone video;selfie,A fawn in a meadow.`,
       ].join('\n'),
     );
     const sent = listen();
@@ -768,6 +768,10 @@ describe('Library', () => {
     expect(await hostHandlers.openCatalogue(catalogue)).toMatchObject({ rows: 1, error: null });
     expect(await handlers.getCatalogue()).toMatchObject({ path: catalogue, rows: 1 });
     expect(sent()).toEqual(['catalogueChanged']);
+    expect(await found('meadow')).toEqual(['a.jpg']);
+    expect(await handlers.getCatalogueMatches(a, 'meadow')).toEqual([
+      { kind: 'description', text: 'A fawn in a meadow.' },
+    ]);
     expect(await handlers.getCatalogueEntry(b)).toBeNull();
     expect((await handlers.getCatalogueEntry(a))?.suggestions).toEqual([
       { name: 'Wildlife', kind: 'subject', added: false },
@@ -800,6 +804,8 @@ describe('Library', () => {
     await handlers.forgetCatalogue();
     expect(sent()).toEqual(['catalogueChanged']);
     expect(await handlers.getCatalogue()).toBeNull();
+    expect(await found('meadow')).toEqual([]);
+    expect(await handlers.getCatalogueMatches(a, 'meadow')).toEqual([]);
     expect(await handlers.getCatalogueEntry(a)).toBeNull();
     expect(await handlers.addCatalogueTags(a, ['Wildlife'])).toEqual([]);
     expect(sent()).toEqual([]);

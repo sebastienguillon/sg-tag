@@ -11,6 +11,8 @@ export interface CompiledQuery {
 
 export interface QueryContext {
   readonly offlineRootIds: readonly number[];
+  /** Files matched by the description or transcript of the selected catalogue. */
+  readonly catalogueFiles?: (text: string) => readonly number[];
 }
 
 const ORDER: Readonly<Record<SortOrder['field'], readonly string[]>> = {
@@ -94,6 +96,10 @@ export function compileQuery(
             values.push(like, like);
             scan = true;
           }
+        }
+        if (context.catalogueFiles) {
+          conditions.push('f.id IN (SELECT value FROM json_each(?))');
+          values.push(JSON.stringify(context.catalogueFiles(clause.value)));
         }
         add(
           `(${conditions.join(' OR ')} OR ${TAGGED_LIKE})`,
@@ -208,7 +214,7 @@ export function compileQuery(
 }
 
 /** Length in Unicode code points, which is what the trigram tokenizer counts. */
-function codePoints(value: string): number {
+export function codePoints(value: string): number {
   let count = 0;
   for (const _ of value) {
     count++;
@@ -232,7 +238,7 @@ function escapeLike(value: string): string {
 }
 
 /** An FTS5 phrase matches the value as a contiguous substring with the trigram tokenizer. */
-function ftsPhrase(value: string): string {
+export function ftsPhrase(value: string): string {
   return `"${value.replaceAll('"', '""')}"`;
 }
 

@@ -1,12 +1,17 @@
 import type { TagNameProblem } from '@shared/tag-names';
 import { normalizeTagName, tagKey } from '@shared/tag-names';
-import { open } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { open, stat } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { pathSegments } from '../library/paths';
 import { Slicer } from '../tag-transfer/slices';
 import { MAX_TAGS } from '../tag-transfer/tag-file';
 import { rewrite } from '../tag-transfer/tagstudio-library';
 import { eachCsvRecord } from './csv';
+import { CatalogueError, joinTranscripts, manifestBindsTranscripts } from './catalogue-transcripts';
+import type { TranscriptSegment } from './catalogue-transcripts';
+export { CatalogueError } from './catalogue-transcripts';
 
 /** Largest catalogue read: the one it was made for is 7.6 MB, for 5,770 files. */
 export const MAX_CATALOGUE_BYTES = 256 * 1024 * 1024;
@@ -20,6 +25,8 @@ const CHUNK_BYTES = 1024 * 1024;
 
 /** The headers of the columns read, as the `media-classification` skill writes them. */
 export const COLUMNS = {
+  id: 'Sample ID',
+  transcriptStatus: 'Transcript status',
   path: 'Source path',
   category: 'Suggested category',
   subcategory: 'Subcategory',
@@ -47,13 +54,11 @@ const NOT_TEXT = 'This file is not a classification catalogue: it is not text in
 const TOO_MANY_ROWS = 'This catalogue has too many rows to be read.';
 const NO_ROW = 'This catalogue lists no file that can be read.';
 
-/** A refusal whose message is what the user is told. */
-export class CatalogueError extends Error {
-  override readonly name = 'CatalogueError';
-}
-
 /** A row of a classification catalogue, checked: one file and what the catalogue says of it. */
 export interface CatalogueRow {
+  /** The optional v1 join key, including the identity before rounding the date for the index. */
+  readonly speech?: { readonly id: string; readonly status: string; readonly mtimeNs: string };
+  readonly transcript?: readonly TranscriptSegment[];
   /** Its number as a spreadsheet shows it, the header being row 1. */
   readonly row: number;
   /** As the catalogue writes it: an absolute path on this computer. */
@@ -86,6 +91,8 @@ export interface Catalogue {
   /** Of the file when it was read, to tell whether it changed since. */
   readonly size: number;
   readonly mtimeMs: number;
+  /** The two fixed sibling files, watched even when missing. Absent for a standalone CSV. */
+  readonly companions?: CatalogueCompanions;
   /** In the order of the file, each path once. */
   readonly rows: readonly CatalogueRow[];
   /** Rows left out because they could not be read. */
@@ -116,16 +123,90 @@ export async function readCatalogue(
   filePath: string,
   options: CatalogueReadOptions = {},
 ): Promise<Catalogue> {
-  const { text, size, mtimeMs } = await readText(filePath, options.signal);
-  const parsed = await parseCatalogue(text, options);
-  return { path: filePath, size, mtimeMs, ...parsed };
+  const standard = basename(filePath) === 'media_catalogue.csv';
+  const csv = await readText(filePath, options.signal, standard);
+  const parsed = await parseCatalogue(csv.text, options);
+  const catalogue = { path: filePath, size: csv.size, mtimeMs: csv.mtimeMs, ...parsed };
+  if (!standard || !parsed.rows.some((row) => row.speech !== undefined)) {
+    return catalogue;
+  }
+  const companions = await companionStamp(filePath);
+  options.signal?.throwIfAborted();
+  if (companions.transcript === null) {
+    return { ...catalogue, companions };
+  }
+  const sibling = (name: string, hash = false) =>
+    readText(join(dirname(filePath), name), options.signal, hash).catch((error: unknown) => {
+      const message = error instanceof CatalogueError ? error.message : CANNOT_READ;
+      throw new CatalogueError(`${name}: ${message}`, { cause: error });
+    });
+  try {
+    const sidecar = await sibling('transcripts.jsonl', true);
+    let bound = false;
+    if (companions.manifest !== null) {
+      const manifest = await sibling('manifest.json');
+      bound = manifestBindsTranscripts(manifest.text, csv.sha256, sidecar.sha256);
+    }
+    const rows = await joinTranscripts(
+      catalogue.rows,
+      sidecar.text,
+      bound,
+      options.platform ?? process.platform,
+      options.signal,
+    );
+    if (!sameCompanions(companions, await companionStamp(filePath))) {
+      throw new CatalogueError('The transcript files changed while they were being read.');
+    }
+    options.signal?.throwIfAborted();
+    return { ...catalogue, rows, companions };
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    if (!(error instanceof CatalogueError)) {
+      throw error;
+    }
+    return {
+      ...catalogue,
+      companions,
+      problems: [...catalogue.problems, `Transcript search unavailable. ${error.message}`],
+    };
+  }
+}
+
+export interface CatalogueCompanions {
+  readonly transcript: string | null;
+  readonly manifest: string | null;
+}
+
+export function sameCompanions(a: CatalogueCompanions, b: CatalogueCompanions): boolean {
+  return a.transcript === b.transcript && a.manifest === b.manifest;
+}
+
+/** Change detection for the two known siblings; never use a path supplied by a JSON record. */
+export async function companionStamp(filePath: string): Promise<CatalogueCompanions> {
+  const stamp = async (name: string): Promise<string | null> => {
+    try {
+      const info = await stat(join(dirname(filePath), name));
+      return `${String(info.size)}:${String(info.mtimeMs)}:${String(info.ctimeMs)}`;
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        return null;
+      }
+      return 'unavailable';
+    }
+  };
+  const [transcript, manifest] = await Promise.all([
+    stamp('transcripts.jsonl'),
+    stamp('manifest.json'),
+  ]);
+  return { transcript, manifest };
 }
 
 /** The text of the file at `filePath`, decoded as UTF-8 a chunk at a time. */
 async function readText(
   filePath: string,
   signal: AbortSignal | undefined,
-): Promise<{ text: string; size: number; mtimeMs: number }> {
+  hash = false,
+): Promise<{ text: string; size: number; mtimeMs: number; sha256: string | null }> {
   const handle = await open(filePath, 'r').catch((error: unknown) => {
     throw new CatalogueError(CANNOT_READ, { cause: error });
   });
@@ -142,6 +223,7 @@ async function readText(
     const decoder = new TextDecoder('utf-8', { fatal: true });
     const buffer = new Uint8Array(CHUNK_BYTES);
     const parts: string[] = [];
+    const digest = hash ? createHash('sha256') : null;
     let total = 0;
     for (;;) {
       const { bytesRead } = await handle.read(buffer, 0, CHUNK_BYTES, null);
@@ -154,10 +236,17 @@ async function readText(
       if (total > MAX_CATALOGUE_BYTES) {
         throw new CatalogueError(TOO_LARGE);
       }
-      parts.push(decodeChunk(decoder, buffer.subarray(0, bytesRead), true));
+      const chunk = buffer.subarray(0, bytesRead);
+      digest?.update(chunk);
+      parts.push(decodeChunk(decoder, chunk, true));
     }
     parts.push(decodeChunk(decoder, new Uint8Array(0), false));
-    return { text: parts.join(''), size: total, mtimeMs: info.mtimeMs };
+    return {
+      text: parts.join(''),
+      size: total,
+      mtimeMs: info.mtimeMs,
+      sha256: digest?.digest('hex') ?? null,
+    };
   } catch (error) {
     if (signal?.aborted === true) {
       throw signal.reason;
@@ -220,7 +309,9 @@ class RowReader {
   read(fields: readonly string[], record: number): void {
     if (this.columns === null) {
       this.columns = columnsOf(fields);
-      this.used = Object.values(this.columns).filter((index) => index !== -1);
+      this.used = Object.entries(this.columns)
+        .filter(([key, index]) => index !== -1 && key !== 'id' && key !== 'transcriptStatus')
+        .map(([, index]) => index);
       return;
     }
     if (this.rows.length + this.invalid >= MAX_CATALOGUE_ROWS) {
@@ -254,7 +345,15 @@ class RowReader {
     }
     this.paths.add(path);
     const review = reviewOf(field('flagged'));
+    const id = field('id');
+    const status = field('transcriptStatus');
     this.rows.push({
+      ...(id !== '' &&
+      id.length <= MAX_FIELD_UNITS &&
+      status !== '' &&
+      status.length <= MAX_FIELD_UNITS
+        ? { speech: { id, status, mtimeNs: field('mtime') } }
+        : {}),
       row: record,
       path: written,
       segments,

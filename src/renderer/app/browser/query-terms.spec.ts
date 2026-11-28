@@ -1,4 +1,4 @@
-import { hasTerm, holdsTagOrText, toggleTerm } from './query-terms';
+import { hasTerm, holdsFreeText, holdsTagOrText, toggleTerm } from './query-terms';
 
 describe('query terms', () => {
   it('finds a whole term, ignoring case, but not inside quotes, other terms or negations', () => {
@@ -42,6 +42,15 @@ describe('query terms', () => {
     expect(toggleTerm('"summer trip"  type:image', 'is:untagged')).toBe(
       '"summer trip" type:image is:untagged',
     );
+  });
+
+  it('recognizes catalogue text in mixed queries and ignores tag and file filters', () => {
+    for (const query of ['"riot shield"', 'type:video -elephant', '"tag:Japan"', 'lens:canon']) {
+      expect(holdsFreeText(query)).toBe(true);
+    }
+    for (const query of ['', 'tags:food T:"New York"', 'EXT:mp4 -tag:draft', 'in:"My Photos"']) {
+      expect(holdsFreeText(query)).toBe(false);
+    }
   });
 
   it('removes every copy of a present term, whatever its case', () => {

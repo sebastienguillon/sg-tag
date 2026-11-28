@@ -1,9 +1,9 @@
 @let status = store.status.hasValue() ? store.status.value() : null;
 
 <p class="lead">
-  Experimental. The <code>media-classification</code> skill writes a catalogue of the images and
-  videos it classifies, a CSV file. Choose it, and the details panel shows what it says of the
-  selected file and suggests its tags. The catalogue is only read.
+  Choose the <code>media_catalogue.csv</code> from the <code>media-classification</code> skill to
+  search descriptions and see suggested tags. Keep <code>transcripts.jsonl</code> and
+  <code>manifest.json</code> beside the CSV to search spoken words and play matching passages.
 </p>
 
 @if (status) {

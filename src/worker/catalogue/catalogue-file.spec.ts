@@ -1,8 +1,9 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { parseCatalogue, readCatalogue } from './catalogue-file';
+import { MAX_CATALOGUE_BYTES, parseCatalogue, readCatalogue } from './catalogue-file';
 
 const HEADER =
   'Sample ID,Source path,Suggested category,Subcategory,Topic detail,Confidence in category,' +
@@ -310,5 +311,100 @@ describe('readCatalogue', () => {
     await expect(readCatalogue(path.join(dir, 'none.csv'))).rejects.toThrow(
       'Cannot read this file.',
     );
+  });
+
+  it.each([null, { path: '/media/interview.mp4', sizeBytes: 42, mtimeNs: '5000000001' }])(
+    'joins speech with missing identity fields only when the manifest binds it to this exact CSV (%j)',
+    async (sourceIdentity) => {
+      const file = path.join(dir, 'media_catalogue.csv');
+      const csv = `\uFEFF${HEADER},Transcript status\n${row({ path: '/media/interview.mp4' })},full`;
+      const segment = { startSeconds: 5.84, endSeconds: 7.25, text: 'An elephant?' };
+      const sidecar = JSON.stringify({
+        mediaId: '001',
+        sourceIdentity,
+        status: 'full',
+        durationSeconds: 10,
+        segments: [segment],
+      });
+      const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
+      await writeFile(file, csv);
+      await writeFile(path.join(dir, 'transcripts.jsonl'), sidecar);
+      expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+        'source file and version',
+      );
+      await writeFile(
+        path.join(dir, 'manifest.json'),
+        JSON.stringify({
+          format: 'media-classification/catalogue',
+          version: 1,
+          artifacts: {
+            'media_catalogue.csv': sha(csv),
+            'transcripts.jsonl': sha(sidecar),
+          },
+        }),
+      );
+      const catalogue = await readCatalogue(file, { platform: 'linux' });
+      expect(catalogue.rows[0]?.transcript).toEqual([segment]);
+      await writeFile(file, `${csv}\n`);
+      expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+        'do not match',
+      );
+    },
+  );
+
+  it('rejects a stale source, ambiguous ID, or invalid timestamp in speech records', async () => {
+    const file = path.join(dir, 'media_catalogue.csv');
+    const sidecar = path.join(dir, 'transcripts.jsonl');
+    const info = { path: '/media/cat.mp4', size: '42', mtime: '5000000001' };
+    const csv = `${HEADER},Transcript status\n${row(info)},partial`;
+    const segment = { startSeconds: 0.5, endSeconds: 1, text: 'Hello.' };
+    const identity = { path: info.path, sizeBytes: 42, mtimeNs: info.mtime };
+    const record = {
+      mediaId: '001',
+      sourceIdentity: identity,
+      status: 'partial',
+      durationSeconds: 10,
+      segments: [segment],
+    };
+    await writeFile(file, csv);
+    await writeFile(
+      sidecar,
+      JSON.stringify({ ...record, sourceIdentity: { ...identity, mtimeNs: '5000000002' } }),
+    );
+    expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+      'source file and version',
+    );
+    await writeFile(
+      sidecar,
+      JSON.stringify({ ...record, segments: [{ ...segment, endSeconds: 11 }] }),
+    );
+    expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+      'invalid speech timestamps',
+    );
+    await writeFile(file, `${csv}\n${row({ ...info, path: '/media/b.mp4' })},partial`);
+    await writeFile(sidecar, JSON.stringify(record));
+    expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+      'ambiguous Sample ID',
+    );
+  });
+
+  it('keeps the CSV description and suggestions when its optional transcript file is too large', async () => {
+    const file = path.join(dir, 'media_catalogue.csv');
+    const sidecar = path.join(dir, 'transcripts.jsonl');
+    const clip = row({
+      path: '/media/pizza.mp4',
+      visible: 'Holding a pizza like a riot shield',
+      formats: 'food',
+    });
+    await writeFile(file, `${HEADER},Transcript status\n${clip},full`);
+    await writeFile(sidecar, '');
+    await truncate(sidecar, MAX_CATALOGUE_BYTES + 1);
+    const catalogue = await readCatalogue(file, { platform: 'linux' });
+    expect(catalogue.rows[0]).toMatchObject({
+      visibleContent: 'Holding a pizza like a riot shield',
+      formats: ['food'],
+    });
+    expect(catalogue.rows[0]?.transcript).toBeUndefined();
+    expect(catalogue.problems[0]).toMatch(/transcripts\.jsonl.*too large/);
   });
 });

@@ -4,7 +4,7 @@
     #input
     type="search"
     aria-label="Search files"
-    placeholder="Search names, folders, tags…"
+    placeholder="Search names, folders, tags, descriptions, transcripts…"
     spellcheck="false"
     autocomplete="off"
     [value]="query()"
@@ -35,7 +35,10 @@
       it)
     </dd>
     <dt>"summer trip"</dt>
-    <dd>exact phrase</dd>
+    <dd>
+      exact phrase. Choose a classification catalogue in Settings to also search descriptions and
+      transcripts. Select a matching video to play the passage.
+    </dd>
     <dt>tag:France</dt>
     <dd>tagged France or a tag below it, by its name or an alias; ignores case and accents</dd>
     <dt>tag:=France</dt>

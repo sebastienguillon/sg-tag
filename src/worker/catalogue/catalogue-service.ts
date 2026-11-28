@@ -8,7 +8,7 @@ import type { RootsRepository } from '../library/roots-repository';
 import type { SettingsRepository } from '../library/settings-repository';
 import type { TagDefinition, TagsRepository } from '../library/tags-repository';
 import type { Catalogue, CatalogueRow } from './catalogue-file';
-import { CatalogueError, readCatalogue } from './catalogue-file';
+import { CatalogueError, companionStamp, readCatalogue, sameCompanions } from './catalogue-file';
 import { CatalogueLocator } from './catalogue-locator';
 
 const log = createLogger('catalogue');
@@ -43,6 +43,8 @@ export interface CatalogueServiceOptions {
   readonly settings: SettingsRepository;
   /** A catalogue was chosen, forgotten or read again, or can no longer be read. */
   readonly onChanged: () => void;
+  /** Replace derived search content synchronously before announcing the new catalogue. */
+  readonly onContentChanged?: (catalogue: Catalogue | null) => void;
   /** Whether names that differ only in case name one file (macOS, Windows); tests set it. */
   readonly caseInsensitive?: boolean;
   /** `process.platform` by default; tests pass another to read paths as it writes them. */
@@ -69,6 +71,8 @@ export class CatalogueService {
   private lastCheck = Number.NEGATIVE_INFINITY;
   /** Changes with every choice: a read of a catalogue chosen before is then dropped. */
   private generation = 0;
+  private choice = 0;
+  private stopped = false;
 
   constructor(options: CatalogueServiceOptions) {
     this.options = options;
@@ -82,18 +86,30 @@ export class CatalogueService {
     await this.refresh(true);
   }
 
+  /** Prevent in-flight catalogue reads from using library repositories after shutdown. */
+  stop(): void {
+    this.stopped = true;
+    this.choice++;
+    this.generation++;
+  }
+
   /**
    * Reads the catalogue at `filePath` and uses it from then on. Throws, saying why, when it cannot
    * be used: the catalogue chosen before stays.
    */
   async choose(filePath: string): Promise<CatalogueStatus> {
+    const choice = ++this.choice;
     const catalogue = await readCatalogue(filePath, { platform: this.platform });
+    if (choice !== this.choice || this.stopped) {
+      throw new CatalogueError('The catalogue selection was superseded.');
+    }
+    const indexed = this.index(catalogue);
+    this.remember(catalogue);
     this.generation++;
     this.chosen = filePath;
-    this.loaded = this.index(catalogue);
+    this.loaded = indexed;
     this.error = null;
     this.lastCheck = performance.now();
-    this.options.settings.recordCatalogueFile(filePath);
     log.info(
       `Chose a catalogue of ${String(catalogue.rows.length)} rows ` +
         `(${String(catalogue.invalid)} not read)`,
@@ -104,15 +120,27 @@ export class CatalogueService {
 
   /** Stops using the catalogue. */
   forget(): void {
-    if (this.chosen === null) {
+    this.choice++;
+    if (this.chosen === null || this.stopped) {
       return;
     }
+    this.remember(null);
     this.generation++;
     this.chosen = null;
     this.loaded = null;
     this.error = null;
-    this.options.settings.recordCatalogueFile(null);
     this.options.onChanged();
+  }
+
+  /** Publish the choice after both the setting and derived index have accepted it. */
+  private remember(catalogue: Catalogue | null): void {
+    this.options.settings.recordCatalogueFile(catalogue?.path ?? null);
+    try {
+      this.options.onContentChanged?.(catalogue);
+    } catch (error) {
+      this.options.settings.recordCatalogueFile(this.chosen);
+      throw error;
+    }
   }
 
   async status(): Promise<CatalogueStatus | null> {
@@ -165,6 +193,11 @@ export class CatalogueService {
    */
   async rowFor(id: number): Promise<LocatedRow | null> {
     await this.refresh();
+    return this.currentRowFor(id, this.locator());
+  }
+
+  /** Resolve against the already loaded catalogue and current snapshot of library roots. */
+  currentRowFor(id: number, locator: CatalogueLocator): LocatedRow | null {
     const { loaded } = this;
     const { files } = this.options;
     const [file] = files.snapshots([id]);
@@ -172,7 +205,6 @@ export class CatalogueService {
     if (loaded === null || file === undefined || filePath === null) {
       return null;
     }
-    const locator = this.locator();
     const atPath = loaded.byPath.get(locator.keyOf(locator.segmentsOf(filePath)));
     const candidates = [
       ...(atPath ? [atPath] : []),
@@ -220,7 +252,7 @@ export class CatalogueService {
    * a check under way is waited for.
    */
   private refresh(force = false): Promise<void> {
-    if (this.chosen === null) {
+    if (this.chosen === null || this.stopped) {
       return Promise.resolve();
     }
     if (this.reading !== null) {
@@ -248,15 +280,22 @@ export class CatalogueService {
       return;
     }
     const known = this.loaded?.catalogue;
-    if (known?.size === info.size && known.mtimeMs === info.mtimeMs) {
-      return;
-    }
     try {
+      if (
+        known?.size === info.size &&
+        known.mtimeMs === info.mtimeMs &&
+        (known.companions === undefined ||
+          sameCompanions(known.companions, await companionStamp(filePath)))
+      ) {
+        return;
+      }
       const catalogue = await readCatalogue(filePath, { platform: this.platform });
       if (generation !== this.generation) {
         return;
       }
-      this.loaded = this.index(catalogue);
+      const indexed = this.index(catalogue);
+      this.options.onContentChanged?.(catalogue);
+      this.loaded = indexed;
       this.error = null;
       log.info(`Read the catalogue again: ${String(catalogue.rows.length)} rows`);
       this.options.onChanged();
@@ -273,6 +312,7 @@ export class CatalogueService {
     if (this.loaded === null && this.error === reason) {
       return;
     }
+    this.options.onContentChanged?.(null);
     this.loaded = null;
     this.error = reason;
     this.options.onChanged();

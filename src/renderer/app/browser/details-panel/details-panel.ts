@@ -25,6 +25,7 @@ import { FileSizePipe } from '../../ui/format/file-size-pipe';
 import { quote } from '../../ui/format/quote';
 import { Icon } from '../../ui/icon/icon';
 import { Classification } from '../classification/classification';
+import { holdsFreeText } from '../query-terms';
 import { TagEditor } from '../tag-editor/tag-editor';
 import { TagInput } from '../tag-input/tag-input';
 import { VideoPreview } from '../video-preview/video-preview';
@@ -84,6 +85,7 @@ export class DetailsPanel {
   private readonly injector = inject(Injector);
 
   private readonly tagInput = viewChild(TagInput);
+  protected readonly preview = viewChild(VideoPreview);
   private readonly editor = viewChild(TagEditor);
   private readonly cancelTrashButton = viewChild<ElementRef<HTMLButtonElement>>('cancel');
   /** The button that asked to move a file to the Trash: Cancel gives it the focus back. */
@@ -92,6 +94,7 @@ export class DetailsPanel {
   private editorOpener: HTMLElement | null = null;
   /** Bumped when tags or files change, to reload what is displayed. */
   private readonly revision = signal(0);
+  private readonly catalogueRevision = signal(0);
 
   protected readonly revealLabel = REVEAL_LABELS[this.platform] ?? 'Show in Folder';
   protected readonly trashName = TRASH_NAMES[this.platform] ?? 'Trash';
@@ -110,6 +113,22 @@ export class DetailsPanel {
     },
     loader: ({ params }) => this.worker.call('getDetails', params.id),
   });
+  private readonly catalogueMatches = resource({
+    params: () => {
+      const id = this.singleId();
+      const query = this.store.query();
+      return id !== undefined && holdsFreeText(query)
+        ? { id, query, revision: this.catalogueRevision(), connection: this.worker.generation() }
+        : undefined;
+    },
+    loader: ({ params }) => this.worker.call('getCatalogueMatches', params.id, params.query),
+  });
+  protected readonly matches = computed(() =>
+    this.catalogueMatches.hasValue() ? this.catalogueMatches.value() : [],
+  );
+  protected readonly firstTranscriptStart = computed(
+    () => this.matches().find((match) => match.kind === 'transcript')?.startSeconds ?? 0,
+  );
   /**
    * The details on display. While they reload after a change (a tag added, the file modified), the
    * previous ones stay up: the panel does not blink, and a playing video keeps playing.
@@ -318,8 +337,12 @@ export class DetailsPanel {
     };
     const subscriptions = [
       this.worker.on('tagsChanged', bump),
+      this.worker.on('catalogueChanged', () => this.catalogueRevision.update((value) => value + 1)),
       this.worker.on('filesChanged', ({ ids }) => {
         const id = this.singleId();
+        if (id !== undefined && (ids === null || ids.includes(id))) {
+          this.catalogueRevision.update((value) => value + 1);
+        }
         // The copies too: one moved to the Trash, changed or deleted must not linger in the list.
         const copies = this.file()?.copies ?? [];
         if (
@@ -344,6 +367,18 @@ export class DetailsPanel {
 
   focusTagInput(): void {
     this.tagInput()?.focus();
+  }
+
+  protected timestamp(seconds: number): string {
+    const ms = Math.round(seconds * 1000);
+    const minutes = Math.floor(ms / 60_000);
+    const wholeSeconds = String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+    const fraction = String(ms % 1000)
+      .padStart(3, '0')
+      .replace(/0+$/, '');
+    return fraction === ''
+      ? `${minutes}:${wholeSeconds}`
+      : `${minutes}:${wholeSeconds}.${fraction}`;
   }
 
   protected async addTag(name: string): Promise<void> {

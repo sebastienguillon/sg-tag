@@ -64,6 +64,17 @@ kbd {
   gap: 6px;
 }
 
+.search-matches p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.search-matches strong {
+  margin-right: 4px;
+}
+
 .notice {
   display: flex;
   gap: 8px;

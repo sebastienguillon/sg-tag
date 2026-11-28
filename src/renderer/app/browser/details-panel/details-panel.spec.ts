@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { DesktopBridge } from '@shared/desktop-api';
 import type {
   CatalogueEntry,
+  CatalogueTextMatch,
   FileCopy,
   FileDetails,
   Tag,
@@ -137,6 +138,7 @@ describe('DetailsPanel', () => {
     worker.respond('listTags', () => []);
     worker.respond('getDetails', () => photo);
     worker.respond('getCatalogueEntry', () => null);
+    worker.respond('getCatalogueMatches', () => []);
     trashed = [];
     trashFile = (id) => {
       trashed.push(id);
@@ -177,6 +179,43 @@ describe('DetailsPanel', () => {
     // Quoted, or the search would read two terms.
     chip('New York')?.click();
     expect(store.query()).toBe('tag:"New York"');
+  });
+
+  it('shows why text matched and starts the preview at the selected transcript passage', async () => {
+    await reload({ ...photo, kind: 'video', format: 'MP4', codec: 'h264' });
+    worker.respond('getCatalogueMatches', (_id, query): readonly CatalogueTextMatch[] =>
+      query === '"riot shield"'
+        ? [{ kind: 'description', text: 'A pizza is held up like a riot shield.' }]
+        : [
+            {
+              kind: 'transcript',
+              text: 'How do you put an elephant in a fridge?',
+              startSeconds: 5.84,
+              endSeconds: 9,
+            },
+          ],
+    );
+    const store = TestBed.inject(LibraryStore);
+    store.query.set('"riot shield"');
+    await render();
+    expect(host.querySelector('.search-matches')?.textContent).toContain('like a riot shield');
+
+    store.query.set('elephant');
+    await render();
+    expect(worker.callsTo('getCatalogueMatches').at(-1)).toEqual([photo.id, 'elephant']);
+    expect(host.querySelector('.search-matches')?.textContent).toContain('an elephant');
+    expect(host.querySelector('.search-matches')?.textContent).not.toContain('riot shield');
+    expect(host.querySelector('video')).toBeNull();
+    host.querySelector<HTMLButtonElement>('button[aria-label="Play at 0:05.84"]')!.click();
+    await render();
+    const video = host.querySelector('video')!;
+    Object.defineProperty(video, 'videoWidth', { value: 1920 });
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(video.currentTime).toBe(5.84);
+
+    store.query.set('tag:Japan');
+    await render();
+    expect(host.querySelector('.search-matches')).toBeNull();
   });
 
   it('shows what the classification catalogue says of one selected file, and of no selection of several', async () => {

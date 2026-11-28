@@ -614,6 +614,16 @@ export interface CatalogueSuggestion {
   readonly added: boolean;
 }
 
+/** Evidence from the chosen catalogue for a text search on one file. */
+export type CatalogueTextMatch =
+  | { readonly kind: 'description'; readonly text: string }
+  | {
+      readonly kind: 'transcript';
+      readonly text: string;
+      readonly startSeconds: number;
+      readonly endSeconds: number;
+    };
+
 /** What the classification catalogue says of one file. */
 export interface CatalogueEntry {
   readonly category: string;

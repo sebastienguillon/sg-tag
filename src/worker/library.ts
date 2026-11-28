@@ -27,6 +27,7 @@ import type { RootRecord } from './library/roots-repository';
 import { RootsRepository } from './library/roots-repository';
 import { SettingsRepository } from './library/settings-repository';
 import { TagsRepository } from './library/tags-repository';
+import { catalogueRowMatches } from './search/catalogue-text';
 import { SearchService } from './search/search-service';
 import { TagExporter } from './tag-transfer/tag-exporter';
 import { TagImporter } from './tag-transfer/tag-importer';
@@ -63,7 +64,12 @@ const NO_CATALOGUE = 'No classification catalogue can be read: choose one in Set
 /** The indexer worker's services, exposed to the renderer (`LibraryApi`) and the main process. */
 export class Library {
   readonly handlers: RpcHandlers<LibraryApi> = {
-    search: (request) => this.searchService.search(request),
+    search: async (request) => {
+      if (request.query.trim() !== '') {
+        await this.catalogue.current();
+      }
+      return this.searchService.search(request);
+    },
     getFiles: (ids) => this.files.summaries(ids, this.offlineRoots()),
     getDetails: (id) => {
       const details = this.files.details(id, this.offlineRoots());
@@ -188,6 +194,10 @@ export class Library {
       this.catalogue.forget();
     },
     getCatalogueEntry: (id) => this.catalogue.entryFor(id),
+    getCatalogueMatches: async (id, query) => {
+      const located = await this.catalogue.rowFor(id);
+      return located && located.found !== 'changed' ? catalogueRowMatches(located.row, query) : [];
+    },
     addCatalogueTags: async (id, names) => {
       const located = await this.catalogue.rowFor(id);
       if (located === null) {
@@ -384,6 +394,13 @@ export class Library {
       roots: this.roots,
       tags: this.tags,
       settings: this.settings,
+      onContentChanged: (catalogue) => {
+        this.searchService.setCatalogue(
+          catalogue,
+          () => this.catalogue.locator(),
+          (id, locator) => this.catalogue.currentRowFor(id, locator)?.row,
+        );
+      },
       onChanged: () => {
         this.broadcast('catalogueChanged', null);
       },
@@ -407,6 +424,7 @@ export class Library {
   }
 
   async stop(): Promise<void> {
+    this.catalogue.stop();
     this.importer.close();
     // Before the database closes: an export being written or saved is abandoned and its files
     // deleted.

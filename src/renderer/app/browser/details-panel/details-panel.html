@@ -12,7 +12,12 @@
     @if (file(); as file) {
       @if (thumbnailUrl(); as url) {
         @if (file.kind === 'video') {
-          <app-video-preview class="preview" [file]="file" [poster]="url" />
+          <app-video-preview
+            class="preview"
+            [file]="file"
+            [poster]="url"
+            [startSeconds]="firstTranscriptStart()"
+          />
         } @else {
           <div class="preview">
             <img alt="" [src]="url" />
@@ -41,6 +46,33 @@
             <app-icon name="hard-drive" /> On a drive or share that is not connected.
           </p>
         }
+      }
+      @if (matches().length > 0) {
+        <section class="search-matches" aria-label="Search matches">
+          <h3>Search matches</h3>
+          @for (match of matches(); track $index) {
+            <p>
+              @if (match.kind === 'transcript') {
+                <strong>Transcript</strong>
+                @if (!fileTrashed() && preview()?.canPlay()) {
+                  <button
+                    type="button"
+                    class="link"
+                    [attr.aria-label]="`Play at ${timestamp(match.startSeconds)}`"
+                    (click)="preview()?.playAt(match.startSeconds)"
+                  >
+                    {{ timestamp(match.startSeconds) }}
+                  </button>
+                } @else {
+                  {{ timestamp(match.startSeconds) }}
+                }
+              } @else {
+                <strong>Description</strong>
+              }
+              {{ match.text }}
+            </p>
+          }
+        </section>
       }
     }
   } @else {

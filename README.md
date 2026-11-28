@@ -11,8 +11,8 @@ Tag and retrieve the images and videos on your computer, fast. macOS, Windows an
 - Virtualised thumbnail grid with adjustable size; the type of each file is shown on its tile.
 - Videos play in the details panel when Chromium can decode them (H.264, VP9, AV1, and HEVC where
   the platform decodes it); Open hands any other format to the system player.
-- Search filters on every keystroke: names, folders, tags, and operators (`tag:`, `type:`, `ext:`,
-  `size:`, `in:`, `is:`). Press `?` in the search field for the syntax.
+- Search names, folders, tags and text from the chosen classification catalogue as you type.
+  Filter with `tag:`, `type:`, `ext:`, `size:`, `in:` and `is:`. Press `?` in the search field for the syntax.
 - Tags are plain names (`Japan 2024`, `Ana`). Letter case never distinguishes two tags, accents do,
   and search ignores both: `tag:ete` finds the files tagged `Été`. Characters nobody sees, such as
   a zero-width space pasted from a web page, never distinguish two tags either.
@@ -153,7 +153,7 @@ deleted once read, so TagStudio may stay open and its library is never changed.
   over as ordinary tags), fields, and the built-in tags Archived and Favorite when no file has
   them, and Meta Tags.
 
-### Tags from a classification catalogue (experimental)
+### Searching and tagging from a classification catalogue (experimental)
 
 The `media-classification` skill writes a catalogue of the images and videos it classifies: a CSV
 file with one row per file. Choose it in Settings → **Classification catalogue**; SG Tag remembers
@@ -161,6 +161,13 @@ it, reads it again when it changes, and never writes it. The details panel then 
 selected file, what the catalogue says of it (category and subcategory, confidence, topic, visible
 content, review notes) and suggests its tags: each is added with its own button, or all at once
 with **Add all**.
+
+Use the library search bar to find words in a file’s description or in its transcript. Put a phrase
+in double quotes to find those words together. Select a result to see the matching text in the
+details panel. For a spoken match, click its timestamp to play the video from that passage.
+To include transcripts, choose the skill’s `media_catalogue.csv` and keep its companion files
+(`transcripts.jsonl` and `manifest.json`) beside it. Choosing a catalogue enables text search
+without importing any tags. A catalogue with descriptions alone also works.
 
 - The subcategory is the tag a file gets, with its category as its parent tag, so `tag:<category>`
   finds the files of all its subcategories. Format tags (`Format and secondary tags`) are plain tags.

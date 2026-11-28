@@ -92,6 +92,26 @@ describe('VideoPreview', () => {
     expect(host.querySelector('.note')?.textContent).toContain('Can’t play this video here');
   });
 
+  it('cues the first match on Play and can jump to another passage in the same player', async () => {
+    fixture.componentRef.setInput('startSeconds', 5.84);
+    await show(clip);
+    expect(host.querySelector('video')).toBeNull();
+    host.querySelector<HTMLButtonElement>('button.play')?.click();
+    await fixture.whenStable();
+    const video = host.querySelector('video')!;
+    Object.defineProperties(video, {
+      videoWidth: { value: 1920 },
+      readyState: { value: video.HAVE_METADATA },
+    });
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(video.currentTime).toBe(5.84);
+
+    const play = vi.spyOn(video, 'play').mockResolvedValue(undefined);
+    fixture.componentInstance.playAt(11.52);
+    expect(video.currentTime).toBe(11.52);
+    expect(play).toHaveBeenCalledOnce();
+  });
+
   it('says upfront when a format cannot play, and offers nothing for files out of reach', async () => {
     await show({ ...clip, format: 'MTS' });
     expect(host.querySelector('button.play')).toBeNull();

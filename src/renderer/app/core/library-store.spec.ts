@@ -147,6 +147,22 @@ describe('LibraryStore', () => {
     expect(store.summary(1)?.name).toBe('after.jpg');
   });
 
+  it('refreshes a text search and prunes the selection when its catalogue is removed', async () => {
+    const { store, worker } = setup();
+    let ids = [1];
+    worker.respond('search', () => result(...ids));
+    store.query.set('type:video elephant');
+    TestBed.tick();
+    await settle();
+    store.select(0, 'replace');
+
+    ids = [];
+    worker.emit('catalogueChanged', null);
+    await settle();
+    expect(Array.from(store.ids())).toEqual([]);
+    expect(store.selection().size).toBe(0);
+  });
+
   it('says why a file was not moved to the Trash, without the channel name', async () => {
     const { store } = setup({
       ...fakeDesktop,

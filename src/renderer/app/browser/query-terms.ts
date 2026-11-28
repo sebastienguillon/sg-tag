@@ -35,10 +35,19 @@ const OTHER_KEYS: ReadonlySet<string> = new Set([
  * colon, when no quote comes before; a key the search does not know makes free text.
  */
 export function holdsTagOrText(query: string): boolean {
+  return terms(query).some((term) => !OTHER_KEYS.has(keyOf(term)));
+}
+
+/** Free text, including a negated term, searches the classification catalogue. */
+export function holdsFreeText(query: string): boolean {
   return terms(query).some((term) => {
-    const key = /^-?([^":]+):/.exec(term)?.[1];
-    return key === undefined || !OTHER_KEYS.has(key.toLowerCase());
+    const key = keyOf(term);
+    return !OTHER_KEYS.has(key) && !['tag', 'tags', 't'].includes(key);
   });
+}
+
+function keyOf(term: string): string {
+  return /^-?([^":]+):/.exec(term)?.[1]?.toLowerCase() ?? '';
 }
 
 /** `query` without `term` if it holds it, else with `term` appended. */

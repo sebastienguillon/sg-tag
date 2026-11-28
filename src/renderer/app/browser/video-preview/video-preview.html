@@ -5,7 +5,7 @@
     autoplay
     tabindex="0"
     [src]="source()"
-    (loadedmetadata)="checkPicture(video)"
+    (loadedmetadata)="onMetadata(video)"
     (error)="state.set('failed')"
   ></video>
 } @else {
@@ -17,7 +17,7 @@
         class="play"
         aria-label="Play video"
         title="Play"
-        (click)="state.set('playing')"
+        (click)="playAt(startSeconds())"
       >
         <app-icon name="play" />
       </button>
