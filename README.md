@@ -155,19 +155,24 @@ deleted once read, so TagStudio may stay open and its library is never changed.
 
 ### Searching and tagging from a classification catalogue (experimental)
 
-The `media-classification` skill writes a catalogue of the images and videos it classifies: a CSV
-file with one row per file. Choose it in Settings → **Classification catalogue**; SG Tag remembers
-it, reads it again when it changes, and never writes it. The details panel then shows, for one
-selected file, what the catalogue says of it (category and subcategory, confidence, topic, visible
-content, review notes) and suggests its tags: each is added with its own button, or all at once
-with **Add all**.
+The `media-understanding` skill publishes its findings under `<destination>/published/current/`.
+In **Settings → Classification catalogue**, choose `<destination>/published/current/media_catalogue.csv`.
+SG Tag reads one catalogue at a time and refreshes it when it changes. For a selected file, the
+details panel shows its category, subcategory, confidence, topic, visible content and review notes.
+Under **Suggested tags**, click **+** beside a tag to keep it, or **Add all** for that file.
+Accepted tags go into the active SG Tag library database alongside your manual tags. When you
+switch to another folder's catalogue, the tags you already accepted stay in that database.
 
 Use the library search bar to find words in a file’s description or in its transcript. Put a phrase
 in double quotes to find those words together. Select a result to see the matching text in the
 details panel. For a spoken match, click its timestamp to play the video from that passage.
-To include transcripts, choose the skill’s `media_catalogue.csv` and keep its companion files
-(`transcripts.jsonl` and `manifest.json`) beside it. Choosing a catalogue enables text search
-without importing any tags. A catalogue with descriptions alone also works.
+For transcript search, keep `<destination>/published/current/transcripts.jsonl` and
+`<destination>/published/current/manifest.json` alongside the CSV. Choosing a catalogue enables
+text search immediately. Tags are saved when you accept or import them.
+
+To import the skill’s full tag export, choose **Settings → Tags → Import tags…** and select
+`<destination>/published/current/sg-tag-import.jsonl`. The preview shows the matching files,
+tag assignments, definitions, aliases and parent tags before you confirm.
 
 - The subcategory is the tag a file gets, with its category as its parent tag, so `tag:<category>`
   finds the files of all its subcategories. Format tags (`Format and secondary tags`) are plain tags.

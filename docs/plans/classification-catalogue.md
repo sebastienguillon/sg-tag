@@ -1,6 +1,6 @@
 # Tags from a classification catalogue
 
-The plan for turning the catalogue that the `media-classification` skill writes, a CSV file, into
+The plan for turning a classification catalogue in CSV format into
 tags: one file at a time from the details panel, or all at once through the preview and import that
 tags exports and TagStudio libraries already have. Experimental. Decided on 2026-11-15, with parent
 tags and aliases and the TagStudio import on `master`. Delete this file once its pull request has

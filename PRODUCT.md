@@ -120,7 +120,7 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   with other parent tags become `Name (Parent)`, and the preview lists both, and counts what does
   not come over (colours, icons, categories, the hidden setting, fields, unused built-in tags).
 - Classification catalogue (experimental): SG Tag reads the catalogue that the
-  `media-classification` skill writes (a CSV file, chosen in Settings and remembered, read again
+  `media-understanding` skill writes (a CSV file, chosen in Settings and remembered, read again
   when it changes, never written). For one selected file, the details panel shows its category and
   subcategory, confidence, topic, visible content and review notes, and suggests its tags: the
   subcategory, below its category as a parent tag, and its format tags, each added on its own or

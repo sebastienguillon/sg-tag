@@ -1,9 +1,9 @@
 @let status = store.status.hasValue() ? store.status.value() : null;
 
 <p class="lead">
-  Choose the <code>media_catalogue.csv</code> from the <code>media-classification</code> skill to
-  search descriptions and see suggested tags. Keep <code>transcripts.jsonl</code> and
-  <code>manifest.json</code> beside the CSV to search spoken words and play matching passages.
+  Choose <code>published/current/media_catalogue.csv</code> in your media-understanding output
+  folder to search descriptions and review suggested tags. Keep the companion transcripts and
+  manifest beside the CSV to search spoken words and play matching passages.
 </p>
 
 @if (status) {

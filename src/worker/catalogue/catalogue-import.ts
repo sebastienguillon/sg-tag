@@ -141,7 +141,7 @@ export function catalogueImport(
   return {
     parsed: {
       header: {
-        app: 'media-classification',
+        app: 'media-understanding',
         exportedAt: new Date(catalogue.mtimeMs).toISOString(),
         platform,
         roots: [pathOf(folder, platform)],

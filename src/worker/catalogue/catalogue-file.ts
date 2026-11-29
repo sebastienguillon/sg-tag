@@ -23,7 +23,7 @@ const MAX_PROBLEMS = 5;
 /** Bytes read at a time, each chunk decoded before the next is read. */
 const CHUNK_BYTES = 1024 * 1024;
 
-/** The headers of the columns read, as the `media-classification` skill writes them. */
+/** The headers of the columns read, as the `media-understanding` skill writes them. */
 export const COLUMNS = {
   id: 'Sample ID',
   transcriptStatus: 'Transcript status',
@@ -111,7 +111,7 @@ export interface CatalogueReadOptions {
 }
 
 /**
- * Reads the classification catalogue at `filePath`, a CSV file written by the `media-classification`
+ * Reads the classification catalogue at `filePath`, a CSV file written by the `media-understanding`
  * skill, keeping only the columns used (`COLUMNS`). Throws a `CatalogueError`, saying why, when it
  * cannot be used: too large, not UTF-8, without one of the required columns, or without a row
  * that can be read. A row that cannot be read is left out and counted.

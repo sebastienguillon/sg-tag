@@ -11,7 +11,7 @@ function catalogueOf(
 ): { parsed: ParsedTagFile; places: readonly CataloguePlace[] } {
   return {
     parsed: {
-      header: { app: 'media-classification', exportedAt: null, platform: 'linux', roots: [folder] },
+      header: { app: 'media-understanding', exportedAt: null, platform: 'linux', roots: [folder] },
       entries: places.map((place) => ({
         root: 0,
         segments: place.segments.slice(1),

@@ -62,7 +62,7 @@ describe('catalogueImport', () => {
     );
 
     expect(parsed.header).toEqual({
-      app: 'media-classification',
+      app: 'media-understanding',
       exportedAt: '2026-10-18T00:00:00.000Z',
       platform: 'linux',
       roots: ['/media/2026'],
