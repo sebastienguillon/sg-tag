@@ -5,6 +5,7 @@ import path from 'node:path';
 import { latestFfmpegRelease } from './ffmpeg-release';
 import { exportFileName, exportTags, TAGS_EXPORT_FILTER } from './tag-transfer';
 import { trashFile } from './trash';
+import { originOf } from './window';
 import type { WorkerHost } from './worker-host';
 
 /**
@@ -15,7 +16,7 @@ import type { WorkerHost } from './worker-host';
 export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: string): void {
   const trusted = (event: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const url = event.senderFrame?.url;
-    return url !== undefined && new URL(url).origin === trustedOrigin;
+    return url !== undefined && originOf(url) === trustedOrigin;
   };
 
   const ownerOf = (event: IpcMainInvokeEvent): BrowserWindow | null =>

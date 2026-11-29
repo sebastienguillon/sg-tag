@@ -5,7 +5,7 @@ import path from 'node:path';
 import { registerIpc } from './ipc';
 import { applicationMenu } from './menu';
 import { APP_ORIGIN, contentSecurityPolicy, handleProtocols, registerSchemes } from './protocols';
-import { createMainWindow } from './window';
+import { createMainWindow, originOf } from './window';
 import { WorkerHost } from './worker-host';
 
 const log = createLogger('main');
@@ -64,8 +64,12 @@ async function main(): Promise<void> {
   });
   worker.start();
 
+  const trustedOrigin = originOf(rendererUrl);
+  if (trustedOrigin === null) {
+    throw new Error(`Not a URL: ${rendererUrl}`);
+  }
   handleProtocols(worker, path.join(app.getAppPath(), 'dist', 'renderer', 'browser'));
-  registerIpc(worker, new URL(rendererUrl).origin, dataDir);
+  registerIpc(worker, trustedOrigin, dataDir);
   hardenSession();
 
   const openWindow = (): BrowserWindow =>

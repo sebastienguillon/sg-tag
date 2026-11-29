@@ -13,6 +13,16 @@ const EXTERNAL_PAGES: ReadonlySet<string> = new Set([FFMPEG_DOWNLOAD_PAGE]);
 /** Matches the renderer's background tokens, so the window never flashes white on open. */
 const BACKGROUND = { light: '#f6f6f7', dark: '#141518' } as const;
 
+/**
+ * `scheme://host[:port]` of `url`; `null` when it is not a URL. Node's `URL.origin` is `"null"` for
+ * schemes it does not know, `app:` included: comparing those would let `file:` or `data:` pages
+ * pass for the app.
+ */
+export function originOf(url: string): string | null {
+  const parsed = URL.parse(url);
+  return parsed === null ? null : `${parsed.protocol}//${parsed.host.toLowerCase()}`;
+}
+
 export function createMainWindow({ url, preload }: MainWindowOptions): BrowserWindow {
   const window = new BrowserWindow({
     width: 1440,
@@ -41,7 +51,7 @@ export function createMainWindow({ url, preload }: MainWindowOptions): BrowserWi
 
   handleZoom(window);
 
-  const { origin } = new URL(url);
+  const origin = originOf(url);
   window.webContents.setWindowOpenHandler(({ url: target }) => {
     if (EXTERNAL_PAGES.has(target)) {
       void shell.openExternal(target);
@@ -49,7 +59,7 @@ export function createMainWindow({ url, preload }: MainWindowOptions): BrowserWi
     return { action: 'deny' };
   });
   window.webContents.on('will-navigate', (event, target) => {
-    if (new URL(target).origin !== origin) {
+    if (originOf(target) !== origin) {
       event.preventDefault();
     }
   });
