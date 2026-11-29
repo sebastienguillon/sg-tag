@@ -33,6 +33,11 @@ const MAX_VERSION = 499;
 const PARENTS_FIXED = 100;
 /** Ids TagStudio keeps for its built-in tags. */
 const BUILT_IN_END = 999;
+/**
+ * TagStudio's built-in Favorite: a file that has it becomes a favorite, rather than getting a tag
+ * of that name.
+ */
+const FAVORITE = 1;
 /** The built-in category of Archived and Favorite: it never comes over. */
 const META_TAGS = 2;
 /** Largest database read: it is copied before it is read. */
@@ -231,6 +236,8 @@ interface FileRows {
   readonly other: boolean;
   /** Its tags that come over, by `tagKey`. */
   readonly names: Map<string, string>;
+  /** It has the built-in Favorite. */
+  favorite: boolean;
 }
 
 interface TableInfo {
@@ -332,8 +339,13 @@ class LibraryReader {
     const leftOut: TagStudioLeftOut = {
       ...counted,
       fields: this.fieldCount(),
-      builtIn: [...read.values()].filter((tag) => isBuiltIn(tag.id) && !imported.has(tag.id))
-        .length,
+      // Favorite comes over as the star of its files, if any.
+      builtIn: [...read.values()].filter(
+        (tag) =>
+          isBuiltIn(tag.id) &&
+          !imported.has(tag.id) &&
+          !(tag.id === FAVORITE && files.some((file) => file.favorite)),
+      ).length,
       broken: this.broken,
       otherFolders,
     };
@@ -500,7 +512,8 @@ class LibraryReader {
   /**
    * The tags that come over, by id, each with its name: every tag but the built-in ones, which
    * come over only when a file has one or a tag that comes over has one as a parent tag; never
-   * Meta Tags. A tag whose name cannot be one even rewritten does not come over either.
+   * Meta Tags. Favorite comes over only as a parent tag: a file that has it gets the star instead
+   * (`readEntries`). A tag whose name cannot be one even rewritten does not come over either.
    */
   private imported(tags: ReadonlyMap<number, ReadTag>): Map<number, ImportedTag> {
     const used = new Set(
@@ -514,7 +527,10 @@ class LibraryReader {
     );
     const comes = new Set<number>();
     for (const tag of tags.values()) {
-      if (tag.id !== META_TAGS && (!isBuiltIn(tag.id) || used.has(tag.id))) {
+      if (
+        tag.id !== META_TAGS &&
+        (!isBuiltIn(tag.id) || (used.has(tag.id) && tag.id !== FAVORITE))
+      ) {
         comes.add(tag.id);
       }
     }
@@ -671,8 +687,9 @@ class LibraryReader {
 
   /**
    * The tagged files of the library's first folder, each with the names of its tags that come
-   * over, a slice at a time: files with none are left out. Counts the rows that point at no file
-   * or no tag, and the files of other folders.
+   * over and whether it is a favorite (it has the built-in Favorite, which it gets as the star and
+   * not as a tag), a slice at a time: files with neither are left out. Counts the rows that point
+   * at no file or no tag, and the files of other folders.
    */
   private async readEntries(
     known: ReadonlyMap<number, ReadTag>,
@@ -704,8 +721,8 @@ class LibraryReader {
     const tags = new Map<string, string>();
     let otherFolders = 0;
     let done = 0;
-    const finish = ({ id, path: rel, other, names }: FileRows): void => {
-      if (names.size === 0) {
+    const finish = ({ id, path: rel, other, names, favorite }: FileRows): void => {
+      if (names.size === 0 && !favorite) {
         return;
       }
       if (other) {
@@ -738,6 +755,7 @@ class LibraryReader {
         fingerprint: null,
         sha256: null,
         missing: false,
+        favorite,
         tags: kept.map(([, name]) => name),
       });
     };
@@ -749,10 +767,18 @@ class LibraryReader {
         if (current !== null) {
           finish(current);
         }
-        current = { id: row.id, path: row.path, other: row.other === 1, names: new Map() };
+        current = {
+          id: row.id,
+          path: row.path,
+          other: row.other === 1,
+          names: new Map(),
+          favorite: false,
+        };
       }
       const tag = row.tagId === null ? undefined : imported.get(row.tagId);
-      if (tag !== undefined) {
+      if (row.tagId === FAVORITE && known.has(FAVORITE)) {
+        current.favorite = true;
+      } else if (tag !== undefined) {
         const key = tagKey(tag.name);
         if (!current.names.has(key)) {
           current.names.set(key, tag.name);

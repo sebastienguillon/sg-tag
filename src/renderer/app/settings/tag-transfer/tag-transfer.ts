@@ -56,6 +56,8 @@ export class TagTransfer {
   readonly dataDir = input.required<string | null>();
   /** Tagged files in the library; `null` until known. */
   readonly taggedFiles = input.required<number | null>();
+  /** Favorites in the library, which a tags export holds too; `null` until known. */
+  readonly favorites = input<number | null>(null);
   /** Paths of the library folders that are offline, as far as known. */
   readonly offlineFolders = input<ReadonlySet<string>>(new Set());
 
@@ -68,11 +70,15 @@ export class TagTransfer {
 
   protected readonly tagCount = computed(() => this.tagsStore.tags().length);
   /**
-   * There is no tag to export, as far as known. A tag made on purpose is exported without a file,
-   * and a tagged file has a tag even before the tags are listed.
+   * There is no tag and no favorite to export, as far as known. A tag made on purpose is exported
+   * without a file, and a tagged file has a tag even before the tags are listed.
    */
   protected readonly noTag = computed(
-    () => this.taggedFiles() === 0 && this.tagsStore.loaded() && this.tagCount() === 0,
+    () =>
+      this.taggedFiles() === 0 &&
+      (this.favorites() ?? 0) === 0 &&
+      this.tagsStore.loaded() &&
+      this.tagCount() === 0,
   );
   /** What the import that ended added, as a sentence; empty when it added nothing. */
   protected readonly added = computed(() => {
@@ -80,11 +86,12 @@ export class TagTransfer {
     if (state.step !== 'done') {
       return '';
     }
-    const { assignments, files, newTags, definitions } = state.result;
+    const { assignments, files, newTags, favorites, definitions } = state.result;
     const text = importAdditions(
       {
         assignments,
         files,
+        favorites,
         newTags: definitions.created + newTags,
         aliases: definitions.aliases,
         links: definitions.links,

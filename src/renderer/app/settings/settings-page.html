@@ -21,6 +21,10 @@
             <span class="root-path">{{ root.path }}</span>
             <span class="root-stats">
               {{ root.fileCount | number }} files · {{ root.taggedCount | number }} tagged
+              @if (root.favoriteCount > 0) {
+                · {{ root.favoriteCount | number }}
+                {{ root.favoriteCount === 1 ? 'favorite' : 'favorites' }}
+              }
               @if (!root.online) {
                 · <strong>offline</strong>: tags are kept until it is back
               }
@@ -50,19 +54,34 @@
                   Remove from the library?
                 } @else {
                   Remove from the library?
-                  @if (root.taggedCount > 0) {
+                  @if (root.taggedCount > 0 && root.favoriteCount > 0) {
+                    Tags on {{ root.taggedCount | number }} file{{
+                      root.taggedCount === 1 ? '' : 's'
+                    }}
+                    and {{ root.favoriteCount | number }}
+                    {{ root.favoriteCount === 1 ? 'favorite' : 'favorites' }} will be lost unless
+                    you export them first.
+                  } @else if (root.favoriteCount > 0) {
+                    {{ root.favoriteCount | number }}
+                    {{ root.favoriteCount === 1 ? 'favorite' : 'favorites' }} will be lost unless
+                    you export {{ root.favoriteCount === 1 ? 'it' : 'them' }} first.
+                  } @else if (root.taggedCount > 0) {
                     Tags on {{ root.taggedCount | number }} file{{
                       root.taggedCount === 1 ? '' : 's'
                     }}
                     will be lost unless you export them first.
-                    @if (transfer.removingFolder()) {
-                      A library folder is being removed: export the tags once that is done.
-                    }
+                  }
+                  @if (
+                    (root.taggedCount > 0 || root.favoriteCount > 0) && transfer.removingFolder()
+                  ) {
+                    A library folder is being removed: export the tags once that is done.
                   }
                 }
                 Files on disk are not touched.
               </span>
-              @if (root.taggedCount > 0 && exportedBeforeRemoval() === null) {
+              @if (
+                (root.taggedCount > 0 || root.favoriteCount > 0) && exportedBeforeRemoval() === null
+              ) {
                 <button
                   type="button"
                   class="button"
@@ -116,6 +135,7 @@
     <app-tag-transfer
       [dataDir]="diagnostics.value()?.dataDir ?? null"
       [taggedFiles]="taggedFiles()"
+      [favorites]="favorites()"
       [offlineFolders]="offlineFolders()"
     />
   </section>

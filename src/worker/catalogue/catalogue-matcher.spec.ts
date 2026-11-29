@@ -21,6 +21,7 @@ function catalogueOf(
         fingerprint: null,
         sha256: null,
         missing: false,
+        favorite: false,
         tags: ['Wildlife'],
       })),
       definitions: [],

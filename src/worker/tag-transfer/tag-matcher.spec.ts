@@ -38,6 +38,7 @@ const entry = (rel: string, content: string, fields: Partial<ImportEntry> = {}):
   fingerprint: printOf(content),
   sha256: null,
   missing: false,
+  favorite: false,
   tags: ['t'],
   ...fields,
 });
@@ -165,7 +166,7 @@ describe.each([true, false])(
         for (const target of from.files.needingFingerprint(ids)) {
           from.files.setFingerprint(target, await fingerprint(target.path, target.size));
         }
-        const rows = from.files.taggedPage(0, 1_000);
+        const rows = from.files.exportPage(0, 1_000);
         const tags = from.tags.namesForFiles(rows.map((row) => row.id));
         const exported = path.join(dir, 'tags.jsonl');
         await writeFile(
@@ -1505,6 +1506,7 @@ describe.each([true, false])(
               fingerprint: 'f'.repeat(32),
               contentHash: null,
               missing: false,
+              favorite: false,
             },
             0,
             ['t'],

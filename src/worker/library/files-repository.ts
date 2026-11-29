@@ -74,7 +74,7 @@ export interface ImportCandidate extends ContentCandidate {
   readonly missing: boolean;
 }
 
-/** A tagged file, as written to a tags export. */
+/** A tagged file or a favorite, as written to a tags export. */
 export interface TaggedFileRow {
   readonly id: number;
   readonly rootId: number;
@@ -86,6 +86,7 @@ export interface TaggedFileRow {
   readonly fingerprint: string | null;
   readonly contentHash: string | null;
   readonly missing: boolean;
+  readonly favorite: boolean;
 }
 
 /** Where a file was and what it was when a tags import was previewed. */
@@ -154,7 +155,10 @@ interface RecordRow {
 
 type ImportRow = Omit<ImportCandidate, 'missing'> & { missing: number };
 
-type TaggedRow = Omit<TaggedFileRow, 'missing'> & { missing: number };
+type TaggedRow = Omit<TaggedFileRow, 'missing' | 'favorite'> & {
+  missing: number;
+  favorite: number;
+};
 
 type SnapshotRow = Omit<FileSnapshot, 'missing'> & { missing: number };
 
@@ -169,6 +173,7 @@ interface SummaryRow {
   width: number | null;
   height: number | null;
   duration_ms: number | null;
+  favorite: number;
 }
 
 interface DetailsRow extends SummaryRow {
@@ -184,6 +189,13 @@ const INDEXED_COLUMNS = `
   f.id, f.path, f.size, f.mtime_ms, f.file_id, f.fingerprint, f.added_at,
   EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = f.id) AS tagged,
   f.missing_since IS NOT NULL AS missing`;
+
+/**
+ * A file is kept when it goes missing from disk, until it reappears, when it carries tags or is a
+ * favorite (SQL, of the row `f`). Other files are forgotten once they have been missing a while.
+ */
+export const KEPT = `(
+  f.favorite = 1 OR EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = f.id))`;
 
 /** A `LIMIT` of no limit, to SQLite. */
 const NO_LIMIT = -1;
@@ -224,7 +236,8 @@ export const HAS_COPY = `
       AND ${notSameFile('d', 'f')})`;
 
 const SUMMARY_COLUMNS = `
-  f.id, f.root_id, f.name, f.kind, f.ext, f.size, f.mtime_ms, f.width, f.height, f.duration_ms`;
+  f.id, f.root_id, f.name, f.kind, f.ext, f.size, f.mtime_ms, f.width, f.height, f.duration_ms,
+  f.favorite`;
 
 function prepareStatements(db: Db) {
   return {
@@ -282,6 +295,9 @@ function prepareStatements(db: Db) {
     copyTags: db.prepare<[number, number]>(
       'INSERT OR IGNORE INTO file_tags (file_id, tag_id) SELECT ?, tag_id FROM file_tags WHERE file_id = ?',
     ),
+    copyFavorite: db.prepare<[number, number]>(`
+      UPDATE files SET favorite = 1
+      WHERE id = ? AND (SELECT favorite FROM files WHERE id = ?) = 1`),
     park: db.prepare<[number]>(`UPDATE files SET path = char(0) || id WHERE id = ?`),
     markMissing: db.prepare<[number, number]>(
       'UPDATE files SET missing_since = ? WHERE id = ? AND missing_since IS NULL',
@@ -295,10 +311,11 @@ function prepareStatements(db: Db) {
     recentBySize: db.prepare<[number, number], IndexedRow>(`
       SELECT ${INDEXED_COLUMNS} FROM files f
       WHERE f.size = ? AND f.missing_since IS NULL AND f.added_at >= ?`),
-    purgeMissingUntagged: db.prepare<[number], { id: number }>(`
+    purgeMissingUnkept: db.prepare<[number], { id: number }>(`
       DELETE FROM files
-      WHERE missing_since IS NOT NULL AND missing_since < ?
-        AND NOT EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = files.id)
+      WHERE id IN (
+        SELECT f.id FROM files f
+        WHERE f.missing_since IS NOT NULL AND f.missing_since < ? AND NOT ${KEPT})
       RETURNING id`),
     hasMissing: db.prepare<[], { found: number }>(
       'SELECT EXISTS (SELECT 1 FROM files WHERE missing_since IS NOT NULL) AS found',
@@ -312,8 +329,7 @@ function prepareStatements(db: Db) {
     needingFingerprint: db.prepare<[string], FingerprintTarget>(`
       SELECT f.id, f.path, f.size, f.mtime_ms AS mtimeMs FROM files f
       WHERE f.id IN (SELECT value FROM json_each(?))
-        AND f.fingerprint IS NULL AND f.missing_since IS NULL
-        AND EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = f.id)`),
+        AND f.fingerprint IS NULL AND f.missing_since IS NULL AND ${KEPT}`),
     unfingerprinted: db.prepare<[string, string, number], FingerprintTarget>(`
       SELECT f.id, f.path, f.size, f.mtime_ms AS mtimeMs FROM files f
       WHERE f.fingerprint IS NULL AND f.missing_since IS NULL AND f.thumb_state != 0
@@ -351,14 +367,34 @@ function prepareStatements(db: Db) {
     named: db.prepare<[string, number], ImportRow>(
       `SELECT ${IMPORT_COLUMNS} FROM files f WHERE f.name = ? COLLATE NOCASE AND +f.root_id = ?`,
     ),
-    // Keyset by id over the `file_tags` primary key: a file renamed meanwhile keeps its place.
-    // Ordering by `page.file_id` keeps the order of the page, where `f.id` would sort it again.
-    taggedPage: db.prepare<[number, number], TaggedRow>(`
+    // Keyset by id: a file renamed meanwhile keeps its place. Ordered and limited as a whole, the
+    // compound merges the `file_tags` primary key with `files_favorite`, both walked in id order,
+    // and stops at the limit. Ordering by `page.file_id` keeps the order of the page, where `f.id`
+    // would sort it again.
+    exportPage: db.prepare<[{ after: number; limit: number }], TaggedRow>(`
       SELECT f.id, f.root_id AS rootId, f.path, f.dir, f.name, f.size, f.mtime_ms AS mtimeMs,
-             f.fingerprint, f.content_hash AS contentHash, f.missing_since IS NOT NULL AS missing
-      FROM (SELECT DISTINCT file_id FROM file_tags WHERE file_id > ? ORDER BY file_id LIMIT ?) page
+             f.fingerprint, f.content_hash AS contentHash, f.missing_since IS NOT NULL AS missing,
+             f.favorite
+      FROM (
+        SELECT file_id FROM file_tags WHERE file_id > @after
+        UNION
+        SELECT id FROM files WHERE favorite = 1 AND id > @after
+        ORDER BY 1 LIMIT @limit) page
       JOIN files f ON f.id = page.file_id
       ORDER BY page.file_id`),
+    // Walks the primary key of `file_tags` and `files_favorite`: no temporary B-tree for DISTINCT.
+    exportedCount: db.prepare<[], { count: number }>(`
+      SELECT COUNT(*) AS count FROM (
+        SELECT file_id FROM file_tags UNION SELECT id FROM files WHERE favorite = 1)`),
+    setFavorite: db.prepare<[number, string]>(
+      'UPDATE files SET favorite = ? WHERE id IN (SELECT value FROM json_each(?))',
+    ),
+    countNotFavorite: db.prepare<[string], { count: number }>(`
+      SELECT COUNT(*) AS count FROM files
+      WHERE id IN (SELECT value FROM json_each(?)) AND favorite = 0`),
+    favoritesAmong: db.prepare<[string], { id: number }>(
+      'SELECT id FROM files WHERE id IN (SELECT value FROM json_each(?)) AND favorite = 1',
+    ),
     snapshots: db.prepare<[string], SnapshotRow>(`
       SELECT id, root_id AS rootId, dir, name, size, mtime_ms AS mtimeMs,
              missing_since IS NOT NULL AS missing
@@ -460,8 +496,9 @@ export class FilesRepository {
 
   /**
    * The missing file `keepId` turned out to be the one indexed as `dropId`: the first keeps its id,
-   * tags and thumbnail, takes the location of the second (or `record`), and gains its tags. The
-   * second row is deleted. `addedAt` is as for `relocate`. Call within a transaction.
+   * tags and thumbnail, takes the location of the second (or `record`), and gains its tags, and its
+   * star if it has one. The second row is deleted. `addedAt` is as for `relocate`. Call within a
+   * transaction.
    */
   merge(keepId: number, dropId: number, record?: FileRecord, addedAt: number | null = null): void {
     const row = this.statements.record.get(dropId);
@@ -470,6 +507,7 @@ export class FilesRepository {
       return;
     }
     this.statements.copyTags.run(keepId, dropId);
+    this.statements.copyFavorite.run(keepId, dropId);
     this.statements.delete.run(jsonIds([dropId]));
     // Without `record`, the dropped row describes the file now at that location: what was read
     // from it still applies.
@@ -509,9 +547,12 @@ export class FilesRepository {
     return this.statements.recentBySize.all(size, since).map(toIndexed);
   }
 
-  /** Deletes untagged files missing since before `before`; returns their ids. */
-  purgeMissingUntagged(before: number): number[] {
-    return this.statements.purgeMissingUntagged.all(before).map((row) => row.id);
+  /**
+   * Deletes the files missing since before `before` that are neither tagged nor favorites (`KEPT`);
+   * returns their ids.
+   */
+  purgeMissingUnkept(before: number): number[] {
+    return this.statements.purgeMissingUnkept.all(before).map((row) => row.id);
   }
 
   hasMissing(): boolean {
@@ -532,7 +573,7 @@ export class FilesRepository {
     this.statements.setContentHash.run(storedRead(target, hash));
   }
 
-  /** Tagged files among `ids` that have no fingerprint yet. */
+  /** Present files among `ids`, tagged or favorites, that have no fingerprint yet. */
   needingFingerprint(ids: readonly number[]): FingerprintTarget[] {
     return this.statements.needingFingerprint.all(jsonIds(ids));
   }
@@ -601,9 +642,42 @@ export class FilesRepository {
     return this.statements.named.all(name, rootId).map(toImportCandidate);
   }
 
-  /** Up to `limit` tagged files, present or missing, with an id above `afterId`, by id. */
-  taggedPage(afterId: number, limit: number): TaggedFileRow[] {
-    return this.statements.taggedPage.all(afterId, limit).map(toTaggedFile);
+  /**
+   * Up to `limit` files that a tags export writes, tagged or favorites, present or missing, with an
+   * id above `afterId`, by id.
+   */
+  exportPage(afterId: number, limit: number): TaggedFileRow[] {
+    return this.statements.exportPage.all({ after: afterId, limit }).map(toTaggedFile);
+  }
+
+  /** Files that a tags export writes: tagged ones and favorites, present or missing. */
+  exportedCount(): number {
+    return this.statements.exportedCount.get()?.count ?? 0;
+  }
+
+  /** Stars `ids` (`favorite`), or takes their star. */
+  setFavorite(ids: readonly number[], favorite: boolean): void {
+    if (ids.length > 0) {
+      this.statements.setFavorite.run(favorite ? 1 : 0, jsonIds(ids));
+    }
+  }
+
+  /**
+   * Takes the star from `ids` when all of them have it, and stars them all otherwise; answers
+   * whether they are favorites now. Ids no longer indexed count for nothing: when none is left,
+   * nothing changes, and the answer is `false`.
+   */
+  toggleFavorite(ids: readonly number[]): boolean {
+    return this.transaction(() => {
+      const favorite = (this.statements.countNotFavorite.get(jsonIds(ids))?.count ?? 0) > 0;
+      this.setFavorite(ids, favorite);
+      return favorite;
+    });
+  }
+
+  /** The favorites among `ids`. */
+  favoritesAmong(ids: readonly number[]): Set<number> {
+    return new Set(this.statements.favoritesAmong.all(jsonIds(ids)).map((row) => row.id));
   }
 
   /** Where `ids` are and what they are now; ids no longer indexed are left out. */
@@ -795,7 +869,7 @@ function toImportCandidate(row: ImportRow): ImportCandidate {
 }
 
 function toTaggedFile(row: TaggedRow): TaggedFileRow {
-  return { ...row, missing: row.missing === 1 };
+  return { ...row, missing: row.missing === 1, favorite: row.favorite === 1 };
 }
 
 function toSnapshot(row: SnapshotRow): FileSnapshot {
@@ -814,6 +888,7 @@ function toSummary(row: SummaryRow, offlineRoots: ReadonlySet<number>): FileSumm
     height: row.height,
     durationMs: row.duration_ms,
     offline: offlineRoots.has(row.root_id),
+    favorite: row.favorite === 1,
   };
 }
 

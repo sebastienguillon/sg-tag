@@ -1,7 +1,7 @@
 import type { FileKind } from '@shared/model';
 import { BYTE_ORDER_MARK, tagNameText, withoutUnseen } from '@shared/tag-names';
 
-export type FileState = 'tagged' | 'untagged' | 'missing' | 'offline' | 'duplicate';
+export type FileState = 'tagged' | 'untagged' | 'missing' | 'offline' | 'duplicate' | 'favorite';
 
 /** One of the names of a `tag:` term. */
 export interface TagName {
@@ -182,6 +182,11 @@ function keyword(value: string, negated: boolean): Clause | null {
     case 'duplicate':
     case 'duplicates':
       return { type: 'state', state: 'duplicate', negated };
+    case 'favorite':
+    case 'favorites':
+    case 'favourite':
+    case 'favourites':
+      return { type: 'state', state: 'favorite', negated };
     default:
       return null;
   }

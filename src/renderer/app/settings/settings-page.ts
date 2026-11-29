@@ -54,6 +54,12 @@ export class SettingsPage {
       ? this.roots.value().reduce((sum, root) => sum + root.taggedCount, 0)
       : null,
   );
+  /** Favorites in the library; `null` until known. */
+  protected readonly favorites = computed(() =>
+    this.roots.hasValue()
+      ? this.roots.value().reduce((sum, root) => sum + root.favoriteCount, 0)
+      : null,
+  );
   /** Paths of the library folders that are offline. */
   protected readonly offlineFolders = computed(() => {
     const roots = this.roots.hasValue() ? this.roots.value() : [];

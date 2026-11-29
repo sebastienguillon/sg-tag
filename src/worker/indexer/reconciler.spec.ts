@@ -571,6 +571,21 @@ describe('Reconciler', () => {
     }
   });
 
+  it('keeps favorites that vanished, with or without tags, when the others are forgotten', async () => {
+    await write('a.jpg');
+    await write('b.jpg');
+    await scan();
+    const favorite = idOf('a.jpg') ?? 0;
+    const other = idOf('b.jpg') ?? 0;
+    library.files.setFavorite([favorite], true);
+    await rm(file('a.jpg'));
+    await rm(file('b.jpg'));
+    await scan();
+
+    expect(reconciler.sweep(Date.now() + MOVE_WINDOW_MS + 1).deleted).toEqual([other]);
+    expect(details(favorite)).toMatchObject({ missing: true, favorite: true });
+  });
+
   it('keeps tagged files that vanished when untagged ones are forgotten', async () => {
     await write('a.jpg');
     await scan();

@@ -6,6 +6,8 @@ export interface ImportCounts {
   readonly assignments: number;
   /** Files that gain at least one tag. */
   readonly files: number;
+  /** Files that become favorites. */
+  readonly favorites: number;
   /** Tags made: those the tags export describes, and those only its files have. */
   readonly newTags: number;
   /** Aliases given to tags. */
@@ -21,8 +23,8 @@ function counted(count: number, one: string, many: string, locale: string): stri
 
 /**
  * What an import adds (`present`) or added (`past`), as a sentence without its subject and its full
- * stop: `adds 3 tags to 2 files, creates 4 new tags, and adds 2 aliases and 1 parent tag`. Empty
- * when it adds nothing.
+ * stop: `adds 3 tags to 2 files, stars 1 file, creates 4 new tags, and adds 2 aliases and 1 parent
+ * tag`. Empty when it adds nothing.
  *
  * Built here rather than in the templates: each part may be missing, and the commas between them
  * depend on which are there, which whitespace in a template cannot say.
@@ -32,11 +34,15 @@ export function importAdditions(
   tense: 'present' | 'past',
   locale: string,
 ): string {
-  const [add, create] = tense === 'present' ? ['adds', 'creates'] : ['added', 'created'];
+  const [add, create, star] =
+    tense === 'present' ? ['adds', 'creates', 'stars'] : ['added', 'created', 'starred'];
   const parts: string[] = [];
   if (counts.assignments > 0) {
     const tags = counted(counts.assignments, 'tag', 'tags', locale);
     parts.push(`${add} ${tags} to ${counted(counts.files, 'file', 'files', locale)}`);
+  }
+  if (counts.favorites > 0) {
+    parts.push(`${star} ${counted(counts.favorites, 'file', 'files', locale)}`);
   }
   if (counts.newTags > 0) {
     parts.push(`${create} ${counted(counts.newTags, 'new tag', 'new tags', locale)}`);

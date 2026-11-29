@@ -7,10 +7,11 @@ import { inodeOf, statFile } from './crawler';
 import { fingerprint } from './fingerprint';
 
 /**
- * How long a vanished file may still turn out to have moved. Untagged files that vanish are kept as
- * missing this long before being forgotten, and a file added this recently may be the new location
- * of a file that vanishes after it: a copy made before its source was deleted (a move to another
- * drive, or between library folders, whose watchers report in no particular order).
+ * How long a vanished file may still turn out to have moved. Files that vanish with no tag and no
+ * star are kept as missing this long before being forgotten, and a file added this recently may be
+ * the new location of a file that vanishes after it: a copy made before its source was deleted (a
+ * move to another drive, or between library folders, whose watchers report in no particular
+ * order).
  */
 export const MOVE_WINDOW_MS = 30 * 60_000;
 
@@ -43,9 +44,9 @@ const NO_CHANGES: ChangeSet = { changed: [], deleted: [] };
  * among identical files, one that vanished at the same time is taken first, then the one whose name
  * and folders are most alike.
  *
- * - A file that disappears is kept as "missing": tagged files until they reappear, untagged ones for
- *   `MOVE_WINDOW_MS` (see `sweep`). A file found at a new path, or at the path of a missing file, is
- *   matched against them.
+ * - A file that disappears is kept as "missing": tagged files and favorites until they reappear,
+ *   the others for `MOVE_WINDOW_MS` (see `sweep`). A file found at a new path, or at the path of a
+ *   missing file, is matched against them.
  * - A file that disappears is also matched against files added in the last `MOVE_WINDOW_MS`, for
  *   moves whose new path was seen first. A file matched by fingerprint only, or found at the path
  *   of a missing one, counts as added too: the file it really is may vanish later.
@@ -210,9 +211,12 @@ export class Reconciler {
     return { changed, deleted };
   }
 
-  /** Forgets untagged files that vanished over `MOVE_WINDOW_MS` ago and were not found again. */
+  /**
+   * Forgets the files with no tag and no star that vanished over `MOVE_WINDOW_MS` ago and were not
+   * found again.
+   */
   sweep(now = this.now()): ChangeSet {
-    const deleted = this.files.purgeMissingUntagged(now - MOVE_WINDOW_MS);
+    const deleted = this.files.purgeMissingUnkept(now - MOVE_WINDOW_MS);
     return deleted.length > 0 ? { changed: [], deleted } : NO_CHANGES;
   }
 

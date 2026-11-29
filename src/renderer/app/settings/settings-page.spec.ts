@@ -21,6 +21,7 @@ const pictures: LibraryRoot = {
   online: true,
   fileCount: 4_334,
   taggedCount: 1_234,
+  favoriteCount: 0,
 };
 const videos: LibraryRoot = {
   id: 2,
@@ -28,6 +29,7 @@ const videos: LibraryRoot = {
   online: true,
   fileCount: 120,
   taggedCount: 0,
+  favoriteCount: 0,
 };
 const diagnostics: Diagnostics = {
   appVersion: '2026.10.0-alpha.3',
@@ -40,6 +42,7 @@ const exported: TagExportResult = {
   path: '/Users/seb/Documents/SG Tag tags 2026-10-19.jsonl',
   files: 1_234,
   missing: 0,
+  favorites: 0,
   tags: 12,
   definitions: 0,
   leftOut: 0,

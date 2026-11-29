@@ -23,6 +23,8 @@ Tag and retrieve the images and videos on your computer, fast. macOS, Windows an
   list the unused ones or those without a parent, make new ones, and edit the one you pick.
 - Finds identical files (Find duplicates in the toolbar, `is:duplicate`): give the copies the same
   tags, or move the ones you do not need to the Trash.
+- Star your favorites: the star on a thumbnail (it shows on hover) or on the preview in the details
+  panel, or `F` for the selection. The star in the toolbar, or `is:favorite`, lists them.
 - **Files are never modified.** Tags live in the app's own database (see [Tags and files](#tags-and-files)).
   The only change made on disk is moving a duplicate to the Trash when you ask. Besides that, the
   only file it writes is a tags export, where you choose.
@@ -94,8 +96,8 @@ byte-identical, which also means:
 - Tags are not visible to other apps or machines, except through a tags export.
 - Files renamed or moved outside the app, within or between library folders, stay the same file
   (tags, thumbnail): they are recognised by device + inode (same volume) or by a content fingerprint
-  (another volume). A tagged file that disappears is kept as missing (`is:missing`) until it is
-  found again; an untagged one is forgotten after 30 minutes. When the new path is noticed before
+  (another volume). A tagged file or a favorite that disappears is kept as missing (`is:missing`)
+  until it is found again; any other file is forgotten after 30 minutes. When the new path is noticed before
   the deletion (a move to another drive is a copy, then a deletion), the deletion must follow within
   30 minutes. Among identical files, the one with the most similar name and folders is taken.
 - Identical copies are found in steps: same size (no reading), same fingerprint (first and last
@@ -110,8 +112,8 @@ byte-identical, which also means:
 ### Exporting and importing tags
 
 A tags export describes every tag you made or edited on purpose, with its aliases and parent tags,
-even when no file has it, and lists every tagged file, including missing ones and those on drives
-that are not connected, with its tags. The only tags it leaves out are those past 1,000 on one file:
+even when no file has it, and lists every tagged file and every favorite, including missing ones
+and those on drives that are not connected, with its tags and its star. The only tags it leaves out are those past 1,000 on one file:
 Settings says how many. Importing it adds the tags it describes and the aliases and parent tags they
 lack: a tag known in your library under another name gets the exported name as an alias, and an
 alias that another tag already has, or a parent tag that would put a tag below itself, is left out
@@ -149,9 +151,9 @@ deleted once read, so TagStudio may stay open and its library is never changed.
   Entries" relinks it, as the one file of that name below it; when another TagStudio entry is at
   that file's path, the file gets the tags of both. Files TagStudio lists that SG Tag does not
   index (not images or videos), and files of a name several files have, are listed and not tagged.
+- Files that have the built-in tag Favorite become favorites, rather than getting a tag.
 - Not carried over, and counted: colours, icons, categories, the hidden setting (hidden tags come
-  over as ordinary tags), fields, and the built-in tags Archived and Favorite when no file has
-  them, and Meta Tags.
+  over as ordinary tags), fields, the built-in tag Archived when no file has it, and Meta Tags.
 
 ### Searching and tagging from a classification catalogue (experimental)
 
@@ -207,8 +209,9 @@ repeated.
 
 UTF-8 [JSON Lines](https://jsonlines.org): a header (`format: "sg-tag/tags"`, `version: 2`, `app`,
 `exportedAt`, `platform`, `fingerprint` scheme, `roots`), one line per tag made or edited on
-purpose (`tag`, and `aliases` and `parents` when it has any), one line per tagged file (`root`,
-`rel`, `path`, `size`, `mtimeMs`, `fingerprint`, `sha256`, `missing`, `tags`), then
+purpose (`tag`, and `aliases` and `parents` when it has any), one line per tagged file or favorite
+(`root`, `rel`, `path`, `size`, `mtimeMs`, `fingerprint`, `sha256`, `missing`, `favorite`, `tags`,
+empty for a favorite with no tag), then
 `{"end":true,"files":N,"tags":M}`. Fields may be added within a version; readers should ignore
 fields they do not know. For example,
 `jq -c 'select(.rel) | {path, tags}' "SG Tag tags 2026-10-19.jsonl"` lists each file with its tags.
@@ -217,9 +220,9 @@ fields they do not know. For example,
 {"format":"sg-tag/tags","version":2,"app":"2026.10.0-alpha.1","exportedAt":"2026-10-19T08:30:00.000Z","platform":"darwin","fingerprint":"sha256(size,head64k,tail64k)/32","roots":[{"path":"/Users/seb/Pictures"},{"path":"/Volumes/Archive"}]}
 {"tag":"Japan 2024","aliases":["Nihon 2024"],"parents":["Trips"]}
 {"tag":"Trips"}
-{"root":0,"rel":"2024/Japan/IMG_1234.JPG","path":"/Users/seb/Pictures/2024/Japan/IMG_1234.JPG","size":4718233,"mtimeMs":1717171717000,"fingerprint":"9f86d081884c7d659a2feaa0c55ad015","sha256":null,"missing":false,"tags":["Ana","Japan 2024"]}
-{"root":0,"rel":"2023/beach.mov","path":"/Users/seb/Pictures/2023/beach.mov","size":81234567,"mtimeMs":1690000000000,"fingerprint":"0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","missing":true,"tags":["family"]}
-{"root":1,"rel":"Scans/1998/scan-0001.tif","path":"/Volumes/Archive/Scans/1998/scan-0001.tif","size":31457280,"mtimeMs":1012345678000,"fingerprint":null,"sha256":null,"missing":false,"tags":["family","grandparents"]}
+{"root":0,"rel":"2024/Japan/IMG_1234.JPG","path":"/Users/seb/Pictures/2024/Japan/IMG_1234.JPG","size":4718233,"mtimeMs":1717171717000,"fingerprint":"9f86d081884c7d659a2feaa0c55ad015","sha256":null,"missing":false,"favorite":true,"tags":["Ana","Japan 2024"]}
+{"root":0,"rel":"2023/beach.mov","path":"/Users/seb/Pictures/2023/beach.mov","size":81234567,"mtimeMs":1690000000000,"fingerprint":"0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","missing":true,"favorite":false,"tags":["family"]}
+{"root":1,"rel":"Scans/1998/scan-0001.tif","path":"/Volumes/Archive/Scans/1998/scan-0001.tif","size":31457280,"mtimeMs":1012345678000,"fingerprint":null,"sha256":null,"missing":false,"favorite":false,"tags":["family","grandparents"]}
 {"end":true,"files":3,"tags":2}
 ```
 

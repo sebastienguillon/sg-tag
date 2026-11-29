@@ -178,6 +178,30 @@ export class LibraryStore {
     this.anchorIndex = null;
   }
 
+  /**
+   * Stars the files, or takes their star. Their tiles show it at once; rejects, with their tiles
+   * as the worker has them, when the change could not be made.
+   */
+  async setFavorite(ids: readonly number[], favorite: boolean): Promise<void> {
+    this.showFavorite(ids, favorite);
+    try {
+      await this.worker.call('setFavorite', ids, favorite);
+    } catch (error) {
+      log.error('Cannot change favorites:', error);
+      this.forget(ids);
+      throw error;
+    }
+  }
+
+  /** Takes the star from the files if all of them have it, and stars them all otherwise. */
+  async toggleFavorite(ids: readonly number[]): Promise<void> {
+    try {
+      this.showFavorite(ids, await this.worker.call('toggleFavorite', ids));
+    } catch (error) {
+      log.error('Cannot change favorites:', error);
+    }
+  }
+
   open(id: number): void {
     this.desktop.openFile(id).catch((error: unknown) => {
       log.error('Cannot open file:', error);
@@ -254,6 +278,24 @@ export class LibraryStore {
       if (kept.size !== selection.size) {
         this.selection.set(kept);
       }
+    }
+  }
+
+  /**
+   * Shows the star of the files cached as `favorite`, ahead of the worker's word: it follows once
+   * the worker says they changed.
+   */
+  private showFavorite(ids: readonly number[], favorite: boolean): void {
+    let changed = false;
+    for (const id of ids) {
+      const summary = this.summaries.get(id);
+      if (summary !== undefined && summary.favorite !== favorite) {
+        this.summaries.set(id, { ...summary, favorite });
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.summariesVersion.update((version) => version + 1);
     }
   }
 

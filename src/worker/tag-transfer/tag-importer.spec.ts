@@ -31,7 +31,7 @@ const APP = '2026.10.0-alpha.1';
 const SIZE = 1_000;
 /** Modification time of every file of the cases without files on disk. */
 const MTIME = 1_700_000_000_000;
-const NOTHING = { assignments: 0, files: 0, newTags: 0 };
+const NOTHING = { assignments: 0, files: 0, newTags: 0, favorites: 0 };
 const NOT_OPEN = 'This tags export is no longer open: choose it again.';
 const OUT_OF_DATE = 'This preview is out of date: check again.';
 const APPLYING = 'Tags are being imported: wait until that is done.';
@@ -50,6 +50,8 @@ interface Listed {
   /** Index of its library folder in the export; 0 by default. */
   readonly root?: number;
   readonly size?: number;
+  /** Starred; not by default. */
+  readonly favorite?: boolean;
 }
 
 describe('TagImporter', () => {
@@ -112,7 +114,7 @@ describe('TagImporter', () => {
     platform: string = process.platform,
     definitions: readonly TagDefinition[] = [],
   ): Promise<string> => {
-    const lines = listed.map(({ rel, content, tags, root = 0, size = SIZE }) => {
+    const lines = listed.map(({ rel, content, tags, root = 0, size = SIZE, favorite = false }) => {
       const slash = rel.lastIndexOf('/');
       const row = {
         id: 0,
@@ -125,6 +127,7 @@ describe('TagImporter', () => {
         fingerprint: printOf(content),
         contentHash: null,
         missing: false,
+        favorite,
       };
       return entryLine(row, root, tags);
     });
@@ -235,12 +238,13 @@ describe('TagImporter', () => {
         skippedItems: [],
       });
       // Paris is counted with the tags the tag lines make, not as a new tag of a file.
-      expect(preview.additions).toEqual({ assignments: 1, files: 1, newTags: 0 });
+      expect(preview.additions).toEqual({ assignments: 1, files: 1, newTags: 0, favorites: 0 });
 
       expect(await importer.apply(source.token, preview.planId, false)).toEqual({
         assignments: 1,
         files: 1,
         newTags: 0,
+        favorites: 0,
         skipped: 0,
         notFound: 0,
         definitions: { created: 2, aliases: 1, links: 1, skipped: 0 },
@@ -345,6 +349,74 @@ describe('TagImporter', () => {
       expect(await importer.apply(source.token, preview.planId, false)).toMatchObject({
         definitions: { created: 0, aliases: 0, links: 0, skipped: 2 },
       });
+    });
+  });
+
+  describe('favorites', () => {
+    it('stars the files found for favorites, counting them, and never takes a star', async () => {
+      const a = put('a.jpg', 'a');
+      const b = put('b.jpg', 'b');
+      const c = put('c.jpg', 'c');
+      library.files.setFavorite([b, c], true);
+      const exported = await writeExport([
+        // A favorite with no tag, one already starred here, and a file no longer a favorite.
+        { rel: 'a.jpg', content: 'a', tags: [], favorite: true },
+        { rel: 'b.jpg', content: 'b', tags: ['x'], favorite: true },
+        { rel: 'c.jpg', content: 'c', tags: ['y'] },
+      ]);
+
+      const { source, preview } = await openAndPlan(exported);
+      expect(source).toMatchObject({ files: 3, tags: 2 });
+      expect(preview.found).toEqual({ samePlace: 3, moved: 0, shared: 0 });
+      expect(preview.additions).toEqual({ assignments: 2, files: 2, newTags: 2, favorites: 1 });
+      expect(library.files.favoritesAmong([a, b, c])).toEqual(new Set([b, c]));
+
+      expect(await importer.apply(source.token, preview.planId, false)).toMatchObject({
+        assignments: 2,
+        files: 2,
+        favorites: 1,
+        skipped: 0,
+      });
+      expect(library.files.favoritesAmong([a, b, c])).toEqual(new Set([a, b, c]));
+      expect(tagsOf(a)).toEqual([]);
+      expect(imported).toEqual([[a, b, c]]);
+
+      // Imported again: nothing more.
+      const again = await openAndPlan(exported);
+      expect(again.preview.additions).toEqual(NOTHING);
+    });
+
+    it('stars a file found for favorites, when it is the only thing to import', async () => {
+      const a = put('a.jpg', 'a');
+      const exported = await writeExport([
+        { rel: 'a.jpg', content: 'a', tags: [], favorite: true },
+      ]);
+
+      const { source, preview } = await openAndPlan(exported);
+      expect(preview.additions).toEqual({ assignments: 0, files: 0, newTags: 0, favorites: 1 });
+      // Starred meanwhile: it is not counted again.
+      library.files.setFavorite([a], true);
+      expect(await importer.apply(source.token, preview.planId, false)).toMatchObject({
+        assignments: 0,
+        favorites: 0,
+      });
+      expect(library.files.favoritesAmong([a])).toEqual(new Set([a]));
+    });
+
+    it('gives back the stars of a fresh export of this library, tagged or not', async () => {
+      const a = put('a.jpg', 'a');
+      const b = put('trips/b.jpg', 'b');
+      put('c.jpg', 'c');
+      library.files.setFavorite([a, b], true);
+      library.tags.addToFiles([b], ['Trips']);
+      const exported = await exportTags(library);
+      library.files.setFavorite([a, b], false);
+
+      const { source, preview } = await openAndPlan(exported);
+      expect(source).toMatchObject({ files: 2 });
+      expect(preview.additions).toEqual({ assignments: 0, files: 0, newTags: 0, favorites: 2 });
+      await importer.apply(source.token, preview.planId, false);
+      expect(library.files.favoritesAmong([a, b])).toEqual(new Set([a, b]));
     });
   });
 
@@ -468,7 +540,7 @@ describe('TagImporter', () => {
       },
     ]);
     // Ana, Japan 2024, Kyoto and Food.
-    expect(preview.additions).toEqual({ assignments: 5, files: 4, newTags: 4 });
+    expect(preview.additions).toEqual({ assignments: 5, files: 4, newTags: 4, favorites: 0 });
     // Each file of their sizes once: the dates tell nothing.
     expect(reads.toSorted()).toEqual(
       Object.values(inB)
@@ -481,6 +553,7 @@ describe('TagImporter', () => {
       assignments: 5,
       files: 4,
       newTags: 4,
+      favorites: 0,
       skipped: 0,
       notFound: 1,
       definitions: NOTHING_DEFINED,
@@ -503,6 +576,7 @@ describe('TagImporter', () => {
       assignments: 3,
       files: 2,
       newTags: 2,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -533,12 +607,13 @@ describe('TagImporter', () => {
 
     const { source, preview } = await openAndPlan(exported);
     // Japan, ete and Ramen: trips and Été exist.
-    expect(preview.additions).toEqual({ assignments: 6, files: 2, newTags: 3 });
+    expect(preview.additions).toEqual({ assignments: 6, files: 2, newTags: 3, favorites: 0 });
     const result = await importer.apply(source.token, preview.planId, true);
     expect(result).toEqual({
       assignments: 6,
       files: 2,
       newTags: 3,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -571,12 +646,18 @@ describe('TagImporter', () => {
     // The name and the alias, however spelled.
     expect(source.tags).toBe(2);
     // No tag to make: one file has the tag, the other gets it once.
-    expect(preview.additions).toEqual({ assignments: 1, files: 1, newTags: 0 });
-    expect(preview.additionsWithChanged).toEqual({ assignments: 1, files: 1, newTags: 0 });
+    expect(preview.additions).toEqual({ assignments: 1, files: 1, newTags: 0, favorites: 0 });
+    expect(preview.additionsWithChanged).toEqual({
+      assignments: 1,
+      files: 1,
+      newTags: 0,
+      favorites: 0,
+    });
     expect(await importer.apply(source.token, preview.planId, true)).toEqual({
       assignments: 1,
       files: 1,
       newTags: 0,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -605,12 +686,13 @@ describe('TagImporter', () => {
 
     const { source, preview } = await openAndPlan(exported);
     expect(source.tags).toBe(3);
-    expect(preview.additions).toEqual({ assignments: 4, files: 2, newTags: 3 });
+    expect(preview.additions).toEqual({ assignments: 4, files: 2, newTags: 3, favorites: 0 });
     const result = await importer.apply(source.token, preview.planId, true);
     expect(result).toEqual({
       assignments: 4,
       files: 2,
       newTags: 3,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -634,12 +716,13 @@ describe('TagImporter', () => {
 
     const { source, preview } = await openAndPlan(exported);
     // trips/2024/Japan, AC/DC and trips/2024, each a tag of its own.
-    expect(preview.additions).toEqual({ assignments: 4, files: 2, newTags: 3 });
+    expect(preview.additions).toEqual({ assignments: 4, files: 2, newTags: 3, favorites: 0 });
     const result = await importer.apply(source.token, preview.planId, true);
     expect(result).toEqual({
       assignments: 4,
       files: 2,
       newTags: 3,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -670,9 +753,14 @@ describe('TagImporter', () => {
     const { source, preview } = await openAndPlan(exported);
     expect(preview.changed).toBe(1);
     // Kyoto and Japan.
-    expect(preview.additions).toEqual({ assignments: 4, files: 2, newTags: 2 });
+    expect(preview.additions).toEqual({ assignments: 4, files: 2, newTags: 2, favorites: 0 });
     // And Osaka and Ramen.
-    expect(preview.additionsWithChanged).toEqual({ assignments: 7, files: 3, newTags: 4 });
+    expect(preview.additionsWithChanged).toEqual({
+      assignments: 7,
+      files: 3,
+      newTags: 4,
+      favorites: 0,
+    });
     const before = library.tags.count();
     expect(await importer.apply(source.token, preview.planId, true)).toEqual({
       ...preview.additionsWithChanged,
@@ -726,8 +814,13 @@ describe('TagImporter', () => {
 
     const { source, preview } = await openAndPlan(exported);
     // Rome for the first, Paris for the second: an alias is no new tag.
-    expect(preview.additions).toEqual({ assignments: 2, files: 2, newTags: 1 });
-    expect(preview.additionsWithChanged).toEqual({ assignments: 4, files: 3, newTags: 1 });
+    expect(preview.additions).toEqual({ assignments: 2, files: 2, newTags: 1, favorites: 0 });
+    expect(preview.additionsWithChanged).toEqual({
+      assignments: 4,
+      files: 3,
+      newTags: 1,
+      favorites: 0,
+    });
     expect(await importer.apply(source.token, preview.planId, true)).toEqual({
       ...preview.additionsWithChanged,
       skipped: 0,
@@ -752,7 +845,7 @@ describe('TagImporter', () => {
     ]);
     const { source, preview } = await openAndPlan(exported);
     // Three names that no tag has: three tags to make.
-    expect(preview.additions).toEqual({ assignments: 4, files: 2, newTags: 3 });
+    expect(preview.additions).toEqual({ assignments: 4, files: 2, newTags: 3, favorites: 0 });
 
     // Meanwhile two of them became the names of one tag, which one of the files got, and the
     // third an alias of another tag.
@@ -764,6 +857,7 @@ describe('TagImporter', () => {
       assignments: 2,
       files: 2,
       newTags: 0,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -784,7 +878,7 @@ describe('TagImporter', () => {
       { rel: 'b.jpg', content: 'b', tags: ['Rome', 'Roma'] },
     ]);
     const { source, preview } = await openAndPlan(exported);
-    expect(preview.additions).toEqual({ assignments: 2, files: 2, newTags: 0 });
+    expect(preview.additions).toEqual({ assignments: 2, files: 2, newTags: 0, favorites: 0 });
 
     // Meanwhile one tag lost its alias and the other was deleted: of the four names, one stands for
     // a tag of the library and three for tags to make.
@@ -795,6 +889,7 @@ describe('TagImporter', () => {
       assignments: 4,
       files: 2,
       newTags: 3,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -843,7 +938,7 @@ describe('TagImporter', () => {
     const preview = await importer.plan(source.token);
     planning = false;
 
-    expect(preview.additions).toEqual({ assignments: 1_000, files: 20, newTags: 50 });
+    expect(preview.additions).toEqual({ assignments: 1_000, files: 20, newTags: 50, favorites: 0 });
     // More than once a file, though all of them are within one chunk.
     expect(turns).toBeGreaterThan(20);
   });
@@ -888,7 +983,7 @@ describe('TagImporter', () => {
     // Each name of the tags export once, 100 at a time.
     expect(batches).toEqual(Array.from({ length: 20 }, () => 100));
     // The 500 tags that the library lacks, of the 1,000 of the file found.
-    expect(preview.additions).toEqual({ assignments: 1_000, files: 1, newTags: 500 });
+    expect(preview.additions).toEqual({ assignments: 1_000, files: 1, newTags: 500, favorites: 0 });
     // A look at the clock before each batch: a slice is spent within 8 of them.
     expect(most).toBeLessThanOrEqual(SLICE_BUDGET_MS * 100);
   });
@@ -914,7 +1009,7 @@ describe('TagImporter', () => {
     expect(batches.flat()).toEqual([...longest, ...short]);
     // 4,096 UTF-16 units at a time at most, which 4 of the longest names are, and 100 names.
     expect(batches.map((batch) => batch.length)).toEqual([4, 4, 100, 50]);
-    expect(preview.additions).toEqual({ assignments: 158, files: 1, newTags: 158 });
+    expect(preview.additions).toEqual({ assignments: 158, files: 1, newTags: 158, favorites: 0 });
   });
 
   it('goes on from matching to counting what the files found would get in one slice', async () => {
@@ -944,7 +1039,7 @@ describe('TagImporter', () => {
     const preview = await importer.plan(source.token);
     clocks.push(clock);
     planning = false;
-    expect(preview.additions).toEqual({ assignments: 6, files: 6, newTags: 1 });
+    expect(preview.additions).toEqual({ assignments: 6, files: 6, newTags: 1, favorites: 0 });
     const longest = Math.max(...clocks.slice(1).map((at, before) => at - (clocks[before] ?? 0)));
     // The budget, and the look at the clock that finds it spent.
     expect(longest).toBeLessThanOrEqual(SLICE_BUDGET_MS + 1);
@@ -974,7 +1069,7 @@ describe('TagImporter', () => {
     expect(preview.found).toEqual({ samePlace: 1, moved: 0, shared: 1 });
     expect(preview.movedItems).toEqual([]);
     // Trips is trips, spelled as the first file of the tags export does.
-    expect(preview.additions).toEqual({ assignments: 3, files: 1, newTags: 3 });
+    expect(preview.additions).toEqual({ assignments: 3, files: 1, newTags: 3, favorites: 0 });
     await importer.apply(source.token, preview.planId, true);
     expect(tagsOf(photo)).toEqual(['Ana', 'family', 'trips']);
   });
@@ -995,12 +1090,18 @@ describe('TagImporter', () => {
     expect(preview.changedItems).toEqual([
       { exported: '/library/b.jpg', current: '/library/b.jpg' },
     ]);
-    expect(preview.additions).toEqual({ assignments: 2, files: 2, newTags: 1 });
-    expect(preview.additionsWithChanged).toEqual({ assignments: 4, files: 3, newTags: 2 });
+    expect(preview.additions).toEqual({ assignments: 2, files: 2, newTags: 1, favorites: 0 });
+    expect(preview.additionsWithChanged).toEqual({
+      assignments: 4,
+      files: 3,
+      newTags: 2,
+      favorites: 0,
+    });
     expect(await importer.apply(source.token, preview.planId, false)).toEqual({
       assignments: 2,
       files: 2,
       newTags: 1,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -1048,7 +1149,7 @@ describe('TagImporter', () => {
       })),
     );
     const { source, preview } = await openAndPlan(exported);
-    expect(preview.additions).toEqual({ assignments: 5, files: 5, newTags: 1 });
+    expect(preview.additions).toEqual({ assignments: 5, files: 5, newTags: 1, favorites: 0 });
 
     library.files.delete([deleted]);
     library.files.update(
@@ -1083,6 +1184,7 @@ describe('TagImporter', () => {
       assignments: 1,
       files: 1,
       newTags: 0,
+      favorites: 0,
       skipped: 3,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -1129,6 +1231,7 @@ describe('TagImporter', () => {
       assignments: 3,
       files: 3,
       newTags: 3,
+      favorites: 0,
       skipped: 2,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -1143,7 +1246,7 @@ describe('TagImporter', () => {
     const a = put('a.jpg', 'a');
     const exported = await writeExport([{ rel: 'a.jpg', content: 'a', tags: ['brand new'] }]);
     const { source, preview } = await openAndPlan(exported);
-    expect(preview.additions).toEqual({ assignments: 1, files: 1, newTags: 1 });
+    expect(preview.additions).toEqual({ assignments: 1, files: 1, newTags: 1, favorites: 0 });
 
     library.files.delete([a]);
     expect(await importer.apply(source.token, preview.planId, true)).toEqual({
@@ -1404,12 +1507,13 @@ describe('TagImporter', () => {
     // What is left to add needs a new preview.
     await expect(importer.apply(source.token, preview.planId, true)).rejects.toThrow(OUT_OF_DATE);
     const again = await importer.plan(source.token);
-    expect(again.additions).toEqual({ assignments: 1, files: 1, newTags: 0 });
+    expect(again.additions).toEqual({ assignments: 1, files: 1, newTags: 0, favorites: 0 });
 
     expect(await importer.apply(source.token, again.planId, true)).toEqual({
       assignments: 1,
       files: 1,
       newTags: 0,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -1434,6 +1538,7 @@ describe('TagImporter', () => {
       assignments: 1_001,
       files: 1_001,
       newTags: 1,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -1503,6 +1608,7 @@ describe('TagImporter', () => {
       const a = library.addFile('Unsorted/a.jpg', { root, size: 10, mtimeMs: 5_000 });
       const b = library.addFile('Sorted/b.jpg', { root, size: 20, mtimeMs: 6_000 });
       const c = library.addFile('Unsorted/c.jpg', { root, size: 99, mtimeMs: 5_000 });
+      library.files.setFavorite([a], true);
       const catalogue = await catalogueOf([
         ['Unsorted/a.jpg', 'Animals', 'Wildlife', 10, 5_000, 'selfie;phone video', 'high'],
         ['Unsorted/b.jpg', 'Animals', 'Wildlife', 20, 6_000, '', 'high'],
@@ -1546,8 +1652,13 @@ describe('TagImporter', () => {
         },
       ]);
       expect(preview.definitions).toMatchObject({ created: 4, aliases: 0, links: 2, skipped: 0 });
-      expect(preview.additions).toEqual({ assignments: 3, files: 2, newTags: 0 });
-      expect(preview.additionsWithChanged).toEqual({ assignments: 4, files: 3, newTags: 0 });
+      expect(preview.additions).toEqual({ assignments: 3, files: 2, newTags: 0, favorites: 0 });
+      expect(preview.additionsWithChanged).toEqual({
+        assignments: 4,
+        files: 3,
+        newTags: 0,
+        favorites: 0,
+      });
       // No file was read: the catalogue gives their size and date.
       expect(reads).toEqual([]);
 
@@ -1557,6 +1668,7 @@ describe('TagImporter', () => {
         assignments: 3,
         files: 2,
         newTags: 0,
+        favorites: 0,
         skipped: 0,
         notFound: 1,
         definitions: { created: 4, aliases: 0, links: 2, skipped: 0 },
@@ -1568,6 +1680,7 @@ describe('TagImporter', () => {
         { name: 'Sports', aliases: [], parents: [] },
         { name: 'Wildlife', aliases: [], parents: ['Animals'] },
       ]);
+      expect(library.files.favoritesAmong([a, b, c])).toEqual(new Set([a]));
       expect(tagsOf(a)).toEqual(['Selfies', 'Wildlife']);
       expect(tagsOf(b)).toEqual(['Wildlife']);
       expect(tagsOf(c)).toEqual([]);
@@ -1576,7 +1689,12 @@ describe('TagImporter', () => {
       const again = importer.openCatalogue(catalogue, NONE);
       const nothing = await importer.plan(again.token);
       expect(nothing.additions).toEqual(NOTHING);
-      expect(nothing.additionsWithChanged).toEqual({ assignments: 1, files: 1, newTags: 0 });
+      expect(nothing.additionsWithChanged).toEqual({
+        assignments: 1,
+        files: 1,
+        newTags: 0,
+        favorites: 0,
+      });
       expect(nothing.definitions).toMatchObject({ created: 0, aliases: 0, links: 0 });
     });
 
@@ -1599,7 +1717,7 @@ describe('TagImporter', () => {
       ]);
       const source = importer.openCatalogue(catalogue, NONE);
       const preview = await importer.plan(source.token);
-      expect(preview.additions).toEqual({ assignments: 2, files: 1, newTags: 0 });
+      expect(preview.additions).toEqual({ assignments: 2, files: 1, newTags: 0, favorites: 0 });
 
       library.tags.deleteTag(selfies);
       const result = await importer.apply(source.token, preview.planId, false);
@@ -1684,7 +1802,7 @@ describe('TagImporter', () => {
         },
       ]);
       expect(preview.definitions).toMatchObject({ created: 2, aliases: 2, links: 1, skipped: 0 });
-      expect(preview.additions).toEqual({ assignments: 2, files: 2, newTags: 0 });
+      expect(preview.additions).toEqual({ assignments: 2, files: 2, newTags: 0, favorites: 0 });
       // No file was read: TagStudio knows a file by its place.
       expect(reads).toEqual([]);
 
@@ -1694,6 +1812,7 @@ describe('TagImporter', () => {
         assignments: 2,
         files: 2,
         newTags: 0,
+        favorites: 0,
         skipped: 0,
         notFound: 2,
         definitions: { created: 2, aliases: 2, links: 1, skipped: 0 },

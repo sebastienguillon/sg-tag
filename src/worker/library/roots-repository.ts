@@ -8,6 +8,7 @@ export interface RootRecord {
 export interface RootStats {
   readonly fileCount: number;
   readonly taggedCount: number;
+  readonly favoriteCount: number;
 }
 
 function prepareStatements(db: Db) {
@@ -16,11 +17,12 @@ function prepareStatements(db: Db) {
     get: db.prepare<[number], RootRecord>('SELECT id, path FROM roots WHERE id = ?'),
     insert: db.prepare<[string, number]>('INSERT INTO roots (path, created_at) VALUES (?, ?)'),
     delete: db.prepare<[number]>('DELETE FROM roots WHERE id = ?'),
-    stats: db.prepare<[number, number], RootStats>(`
+    stats: db.prepare<[{ id: number }], RootStats>(`
       SELECT
-        (SELECT COUNT(*) FROM files WHERE root_id = ? AND missing_since IS NULL) AS fileCount,
+        (SELECT COUNT(*) FROM files WHERE root_id = @id AND missing_since IS NULL) AS fileCount,
         (SELECT COUNT(DISTINCT ft.file_id) FROM file_tags ft JOIN files f ON f.id = ft.file_id
-         WHERE f.root_id = ?) AS taggedCount`),
+         WHERE f.root_id = @id) AS taggedCount,
+        (SELECT COUNT(*) FROM files WHERE favorite = 1 AND root_id = @id) AS favoriteCount`),
   };
 }
 
@@ -50,6 +52,6 @@ export class RootsRepository {
   }
 
   stats(id: number): RootStats {
-    return this.statements.stats.get(id, id) ?? { fileCount: 0, taggedCount: 0 };
+    return this.statements.stats.get({ id }) ?? { fileCount: 0, taggedCount: 0, favoriteCount: 0 };
   }
 }

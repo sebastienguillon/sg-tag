@@ -97,6 +97,7 @@ describe('tags export files', () => {
       fingerprint: PRINT,
       contentHash: null,
       missing: false,
+      favorite: false,
     };
     const scan: TaggedFileRow = {
       ...photo,
@@ -108,6 +109,7 @@ describe('tags export files', () => {
       fingerprint: null,
       contentHash: HASH,
       missing: true,
+      favorite: true,
     };
     const text = [
       headerLine(HEADER),
@@ -123,8 +125,8 @@ describe('tags export files', () => {
       // Empty lists are left out.
       '{"tag":"Japan 2024","aliases":["Nihon 2024"],"parents":["Trips","Japan"]}',
       '{"tag":"Trips"}',
-      `{"root":0,"rel":"2024/Japan/IMG_1234.JPG","path":"/Users/seb/Pictures/2024/Japan/IMG_1234.JPG","size":4718233,"mtimeMs":1717171717000,"fingerprint":"${PRINT}","sha256":null,"missing":false,"tags":["Ana","Japan 2024"]}`,
-      `{"root":1,"rel":"scan.tif","path":"/Volumes/Archive/scan.tif","size":0,"mtimeMs":1717171717000,"fingerprint":null,"sha256":"${HASH}","missing":true,"tags":["family","AC/DC"]}`,
+      `{"root":0,"rel":"2024/Japan/IMG_1234.JPG","path":"/Users/seb/Pictures/2024/Japan/IMG_1234.JPG","size":4718233,"mtimeMs":1717171717000,"fingerprint":"${PRINT}","sha256":null,"missing":false,"favorite":false,"tags":["Ana","Japan 2024"]}`,
+      `{"root":1,"rel":"scan.tif","path":"/Volumes/Archive/scan.tif","size":0,"mtimeMs":1717171717000,"fingerprint":null,"sha256":"${HASH}","missing":true,"favorite":true,"tags":["family","AC/DC"]}`,
       '{"end":true,"files":2,"tags":2}',
       '',
     ]);
@@ -146,6 +148,7 @@ describe('tags export files', () => {
           fingerprint: PRINT,
           sha256: null,
           missing: false,
+          favorite: false,
           tags: ['Ana', 'Japan 2024'],
         },
         {
@@ -157,6 +160,7 @@ describe('tags export files', () => {
           fingerprint: null,
           sha256: HASH,
           missing: true,
+          favorite: true,
           tags: ['family', 'AC/DC'],
         },
       ],
@@ -673,18 +677,19 @@ describe('tags export files', () => {
       fingerprint: PRINT,
       contentHash: HASH,
       missing: false,
+      favorite: false,
     };
     const roots = Array.from({ length: 10_000 }, (_, index) => `/${index}`);
     // The longest line the exporter writes, as `MAX_LINE_BYTES` reckons it, without the `\n`: less
     // 5 bytes for each `/` of `rel`.
     const written = entryLine(row, 9_999, tags);
-    expect(Buffer.byteLength(written) - 1).toBe(3_861_642 - 5 * 128);
+    expect(Buffer.byteLength(written) - 1).toBe(3_861_659 - 5 * 128);
     // And the longest of all: the same, by a program that escapes every character but ASCII's.
     const longest = written.replace(
       /[\u0080-\uffff]/g,
       (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
     );
-    expect(Buffer.byteLength(longest) - 1).toBe(6_933_642 - 5 * 128);
+    expect(Buffer.byteLength(longest) - 1).toBe(6_933_659 - 5 * 128);
     expect(Buffer.byteLength(longest) - 1).toBeLessThanOrEqual(MAX_LINE_BYTES);
 
     for (const line of [written, longest]) {
@@ -984,6 +989,7 @@ describe('tags export files', () => {
       fingerprint: null,
       contentHash: null,
       missing: false,
+      favorite: false,
     };
     await writeFile(file, [headerLine(HEADER), entryLine(row, 0, held), endLine(1, 0)].join(''));
     const parsed = await read();
@@ -1058,6 +1064,65 @@ describe('tags export files', () => {
       },
       { root: 0, segments: ['other.jpg'], size: 10, tags: ['t'] },
       { root: 1, segments: ['\u00c9t\u00e9', 'a.jpg'], size: 10, tags: ['t'] },
+    ]);
+    expect(parsed.invalid).toBe(0);
+  });
+
+  it('reads favorites, with or without tags, a favorite on any line of a file making it one', async () => {
+    await exportOf(
+      entry({ rel: 'tagged.jpg', favorite: true }),
+      entry({ rel: 'untagged.jpg', favorite: true, tags: [] }),
+      // Written by hand: no list of tags, or none that can be read.
+      entry({ rel: 'bare.jpg', favorite: true, tags: undefined }),
+      entry({ rel: 'blank.jpg', favorite: true, tags: ['', 'a, b'] }),
+      entry({ rel: 'merged.jpg' }),
+      entry({ rel: 'merged.jpg', favorite: true, tags: [] }),
+      // Neither tags nor a star.
+      entry({ rel: 'nothing.jpg', favorite: false, tags: [] }),
+      entry({ rel: 'other.jpg', favorite: 'yes' }),
+    );
+
+    const parsed = await read();
+    expect(
+      parsed.entries.map(({ segments, favorite, tags }) => ({ rel: segments[0], favorite, tags })),
+    ).toEqual([
+      { rel: 'tagged.jpg', favorite: true, tags: ['t'] },
+      { rel: 'untagged.jpg', favorite: true, tags: [] },
+      { rel: 'bare.jpg', favorite: true, tags: [] },
+      { rel: 'blank.jpg', favorite: true, tags: [] },
+      { rel: 'merged.jpg', favorite: true, tags: ['t'] },
+      { rel: 'other.jpg', favorite: false, tags: ['t'] },
+    ]);
+    expect(parsed.invalid).toBe(2);
+    expect(parsed.problems).toEqual(['Line 5: a tag was left out.', 'Line 8: no valid tag.']);
+    expect([...parsed.tags.values()]).toEqual(['t']);
+  });
+
+  it('writes the star of a favorite, and a favorite with no tag, that read back as the same', async () => {
+    const row: TaggedFileRow = {
+      id: 1,
+      rootId: 1,
+      path: '/Users/seb/Pictures/a.jpg',
+      dir: '',
+      name: 'a.jpg',
+      size: 10,
+      mtimeMs: 5,
+      fingerprint: PRINT,
+      contentHash: null,
+      missing: false,
+      favorite: true,
+    };
+    await write([
+      headerLine({ ...HEADER, roots: ['/Users/seb/Pictures'] }).trimEnd(),
+      entryLine(row, 0, []).trimEnd(),
+      entryLine({ ...row, name: 'b.jpg', favorite: false }, 0, ['t']).trimEnd(),
+      endLine(2, 0).trimEnd(),
+    ]);
+
+    const parsed = await read();
+    expect(parsed.entries).toMatchObject([
+      { segments: ['a.jpg'], favorite: true, tags: [] },
+      { segments: ['b.jpg'], favorite: false, tags: ['t'] },
     ]);
     expect(parsed.invalid).toBe(0);
   });

@@ -15,7 +15,7 @@ import { Icon } from '../../ui/icon/icon';
     '[id]': 'domId()',
     '[attr.data-index]': 'index()',
     '[attr.aria-selected]': 'selected()',
-    '[attr.aria-label]': 'file()?.name ?? null',
+    '[attr.aria-label]': 'label()',
     '[class.selected]': 'selected()',
     '[class.focused]': 'focused()',
   },
@@ -31,6 +31,13 @@ export class FileTile {
 
   protected readonly file = computed(() => this.store.summary(this.fileId()));
   protected readonly domId = computed(() => `file-${this.fileId()}`);
+  protected readonly label = computed(() => {
+    const file = this.file();
+    if (!file) {
+      return null;
+    }
+    return file.favorite ? `${file.name}, favorite` : file.name;
+  });
   protected readonly kindIcon = computed(() => (this.file()?.kind === 'video' ? 'film' : 'image'));
   /** The version parameter makes edited files load their new thumbnail. */
   protected readonly thumbnailUrl = computed(() => {

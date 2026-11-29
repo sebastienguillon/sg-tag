@@ -1421,7 +1421,7 @@ describe('TagsRepository', () => {
   });
 
   it('counts what a tag stands for: its own files, and those of the tags below it', () => {
-    const { tags, addFile, addTag } = createCheckedLibrary();
+    const { files, tags, addFile, addTag } = createCheckedLibrary();
     const europe = addTag('Europe');
     const france = addTag('France', { parents: ['Europe'], aliases: ['Hexagone'] });
     const paris = addTag('Paris', { parents: ['France'] });
@@ -1433,9 +1433,13 @@ describe('TagsRepository', () => {
     tags.attach([addFile('paris-and-france.jpg')], [paris, france]);
     tags.attach([addFile('europe.jpg')], [europe]);
     tags.attach([addFile('lyon.jpg')], [lyon]);
-    // Missing from disk: one kept for this tag only, one that has another tag too.
+    // Missing from disk: one kept for this tag only, one that has another tag too, and one kept
+    // for its star too.
     tags.attach([addFile('gone.jpg', { missingSince: 1 })], [france]);
     tags.attach([addFile('gone-too.jpg', { missingSince: 1 })], [france, lyon]);
+    const starred = addFile('gone-starred.jpg', { missingSince: 1 });
+    tags.attach([starred], [france]);
+    files.setFavorite([starred], true);
 
     expect(tags.details(france)).toEqual({
       tag: {
@@ -1443,7 +1447,7 @@ describe('TagsRepository', () => {
         name: 'France',
         aliases: ['Hexagone'],
         parentIds: [europe],
-        fileCount: 3,
+        fileCount: 4,
       },
       parents: [{ id: europe, name: 'Europe' }],
       children: [
@@ -1453,7 +1457,7 @@ describe('TagsRepository', () => {
       tagsBelow: 2,
       ownFiles: 1,
       filesWithBelow: 3,
-      taggedFiles: 3,
+      taggedFiles: 4,
       forgottenFiles: 1,
     });
     expect(tags.details(europe)).toMatchObject({

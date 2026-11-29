@@ -13,9 +13,9 @@ export interface FingerprinterOptions {
  * Gives every file a content fingerprint, so that it is recognised after a move to another drive
  * (once it has vanished, it can no longer be read) and can be compared when looking for duplicates.
  *
- * Tagged files are fingerprinted as soon as they are tagged or change. The others follow in the
- * background, newest first once their thumbnail is done: the thumbnailer has just read them, so
- * the 128 KiB needed are usually still in the OS cache.
+ * Tagged files and favorites are fingerprinted as soon as they are tagged, starred or change. The
+ * others follow in the background, newest first once their thumbnail is done: the thumbnailer has
+ * just read them, so the 128 KiB needed are usually still in the OS cache.
  */
 export class Fingerprinter {
   private readonly options: FingerprinterOptions;
@@ -35,7 +35,10 @@ export class Fingerprinter {
     });
   }
 
-  /** Fingerprints the tagged files among `ids` that have none, ahead of background work. */
+  /**
+   * Fingerprints the tagged files and favorites among `ids` that have none, ahead of background
+   * work.
+   */
   prioritize(ids: readonly number[]): void {
     if (ids.length === 0) {
       return;
@@ -102,7 +105,7 @@ export class Fingerprinter {
       this.inflight.delete(target.id);
     }
     if (moved) {
-      // Read it where it is now (ahead of background work if tagged).
+      // Read it where it is now (ahead of background work if tagged or a favorite).
       this.prioritize([target.id]);
       this.wake();
     }

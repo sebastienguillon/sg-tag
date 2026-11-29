@@ -310,6 +310,7 @@ describe('Library', () => {
       assignments: 0,
       files: 0,
       newTags: 0,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: NOTHING_DEFINED,
@@ -485,6 +486,42 @@ describe('Library', () => {
     expect(editedTag(await handlers.addTagParent(paris.id, 'France')).parentIds).toHaveLength(1);
     expect(sent()).toEqual(DEFINITIONS_CHANGED);
     expect((await handlers.listTags()).map((tag) => tag.name)).toEqual(['France', 'Paris']);
+  });
+
+  it('stars files and tells renderers of them and of the favorites of library folders', async () => {
+    await addTaggedFolders();
+    const { handlers } = library;
+    // a.jpg, b.jpg, c.jpg.
+    const [a = 0, b = 0, c = 0] = await allFiles();
+    const sent = listen();
+    const events: string[] = [];
+    // The events of files and folders; the status may come in between.
+    const settled = async (): Promise<string[]> => {
+      await vi.waitFor(() => {
+        events.push(...sent());
+        expect(events).toContain('filesChanged');
+      });
+      return events.splice(0).filter((name) => name !== 'status');
+    };
+
+    await handlers.setFavorite([a], true);
+    expect(await settled()).toEqual(['rootsChanged', 'filesChanged']);
+    expect((await handlers.getFiles([a, b])).map((summary) => summary.favorite)).toEqual([
+      true,
+      false,
+    ]);
+    // Drive (c.jpg), then Pictures (a.jpg, b.jpg).
+    expect(await handlers.listRoots()).toMatchObject([{ favoriteCount: 0 }, { favoriteCount: 1 }]);
+
+    expect(await handlers.toggleFavorite([a, b, c])).toBe(true);
+    expect(await settled()).toEqual(['rootsChanged', 'filesChanged']);
+    expect(await handlers.listRoots()).toMatchObject([{ favoriteCount: 1 }, { favoriteCount: 2 }]);
+    expect(await handlers.toggleFavorite([a, b, c])).toBe(false);
+    const { ids } = await handlers.search({
+      query: 'is:favorite',
+      sort: { field: 'name', direction: 'asc' },
+    });
+    expect([...ids]).toEqual([]);
   });
 
   it('also tells renderers of the tagged counts of library folders when a tag is deleted', async () => {
@@ -699,7 +736,7 @@ describe('Library', () => {
     const preview = await library.handlers.planTagImport(source.token);
     // Paris is a tag here under another name, Lutetia, which gets the alias Paname and goes below
     // France. France is made as the tag lines describe it; t and Trips/2024 for their files.
-    expect(preview.additions).toEqual({ assignments: 6, files: 3, newTags: 2 });
+    expect(preview.additions).toEqual({ assignments: 6, files: 3, newTags: 2, favorites: 0 });
     expect(preview.definitions).toEqual({
       created: 1,
       createdItems: ['France'],
@@ -719,6 +756,7 @@ describe('Library', () => {
       assignments: 6,
       files: 3,
       newTags: 2,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: { created: 1, aliases: 1, links: 1, skipped: 0 },

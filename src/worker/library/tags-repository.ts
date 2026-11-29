@@ -170,7 +170,7 @@ function prepareStatements(db: Db) {
            SELECT ft.file_id FROM file_tags ft
            WHERE ft.tag_id IN (SELECT id FROM covered))) AS filesWithBelow,
         (SELECT COUNT(*) FROM file_tags ft JOIN files f ON f.id = ft.file_id
-         WHERE ft.tag_id = @id AND f.missing_since IS NOT NULL
+         WHERE ft.tag_id = @id AND f.missing_since IS NOT NULL AND f.favorite = 0
            AND NOT EXISTS (
              SELECT 1 FROM file_tags other
              WHERE other.file_id = ft.file_id AND other.tag_id <> ft.tag_id)) AS forgottenFiles`),

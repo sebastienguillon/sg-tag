@@ -11,6 +11,7 @@ describe('exportTags', () => {
     path: '',
     files: 12,
     missing: 1,
+    favorites: 0,
     tags: 5,
     definitions: 0,
     leftOut: 0,

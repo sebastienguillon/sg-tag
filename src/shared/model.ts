@@ -18,6 +18,8 @@ export interface FileSummary {
   readonly durationMs: number | null;
   /** The file's root folder is unreachable right now (e.g. an unplugged drive). */
   readonly offline: boolean;
+  /** Starred by the user. */
+  readonly favorite: boolean;
 }
 
 export interface FileDetails extends FileSummary {
@@ -27,7 +29,7 @@ export interface FileDetails extends FileSummary {
   readonly rootPath: string;
   readonly birthtimeMs: number | null;
   readonly codec: string | null;
-  /** The file vanished from disk but is kept because it carries tags. */
+  /** The file vanished from disk but is kept because it carries tags or is a favorite. */
   readonly missing: boolean;
   readonly tags: readonly TagRef[];
   /** Other files with exactly the same content, among those checked for duplicates. */
@@ -89,8 +91,8 @@ export interface TagDetails {
   /** Files that carry the tag itself, missing ones included: what deleting it takes the tag from. */
   readonly taggedFiles: number;
   /**
-   * Of `taggedFiles`, those missing from disk that have no other tag: they are kept for their tags
-   * only, so deleting the tag forgets them.
+   * Of `taggedFiles`, those missing from disk that have no other tag and no star: they are kept for
+   * their tags only, so deleting the tag forgets them.
    */
   readonly forgottenFiles: number;
 }
@@ -163,6 +165,8 @@ export interface LibraryRoot {
   readonly online: boolean;
   readonly fileCount: number;
   readonly taggedCount: number;
+  /** Favorites, present or missing: removing the folder loses them, as it loses the tags. */
+  readonly favoriteCount: number;
 }
 
 export type SortField = 'modified' | 'name' | 'size';
@@ -230,10 +234,12 @@ export interface TagTransferProgress {
 export interface TagExportResult {
   /** The file chosen in the save dialog. */
   readonly path: string;
-  /** Tagged files written, missing and offline ones included. */
+  /** Tagged files and favorites written, missing and offline ones included. */
   readonly files: number;
-  /** Of `files`, those missing from disk, written for their tags. */
+  /** Of `files`, those missing from disk, written for their tags or as favorites. */
   readonly missing: number;
+  /** Of `files`, the favorites, with or without tags. */
+  readonly favorites: number;
   /** Tags the file holds: those of its files, and those written with their aliases and parents. */
   readonly tags: number;
   /**
@@ -316,7 +322,9 @@ export interface TagImportSource {
   readonly exportedAt: string | null;
   /** `process.platform` of the computer it was exported from, if it says so. */
   readonly platform: string | null;
-  /** Tagged files it lists that can be read: none when it only describes tags. */
+  /**
+   * Files it lists that can be read, tagged ones and favorites: none when it only describes tags.
+   */
   readonly files: number;
   /**
    * Distinct tags: those it describes, and those of its files. Names that differ only in letter
@@ -475,6 +483,8 @@ export interface TagImportAdditions {
    * `TagDefinitionCounts.created` instead, whether or not a file gets them.
    */
   readonly newTags: number;
+  /** Files that become favorites. An import never takes the star from a file. */
+  readonly favorites: number;
 }
 
 /** What importing a tags export would do. Nothing is written until it is applied. */

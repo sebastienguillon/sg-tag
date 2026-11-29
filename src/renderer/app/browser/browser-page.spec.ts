@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { IndexStatus } from '@shared/model';
 import { DESKTOP } from '../core/desktop';
+import { LibraryStore } from '../core/library-store';
 import { WorkerClient } from '../core/worker-client';
 import { FakeWorkerClient, fakeDesktop, settle } from '../testing/fake-worker-client';
 import { BrowserPage } from './browser-page';
@@ -58,6 +59,22 @@ describe('BrowserPage', () => {
     expect(link?.title).toBe('Tags');
     expect(link?.querySelector('use')?.getAttribute('href')).toBe('#icon-tag');
     expect(link?.nextElementSibling?.getAttribute('aria-label')).toBe('Settings');
+  });
+
+  it('lists only favorites with the star of the toolbar, keeping the rest of the search', async () => {
+    const store = TestBed.inject(LibraryStore);
+    const star = host.querySelector<HTMLButtonElement>('[aria-label="Favorites only"]');
+    store.query.set('beach');
+    await render();
+    expect(star?.getAttribute('aria-pressed')).toBe('false');
+
+    star?.click();
+    await render();
+    expect(store.query()).toBe('beach is:favorite');
+    expect(star?.getAttribute('aria-pressed')).toBe('true');
+    star?.click();
+    await render();
+    expect(store.query()).toBe('beach');
   });
 
   it('focuses the search field on ⌘-F, and leaves ⌘-comma to the app', async () => {

@@ -18,6 +18,7 @@ function libraryOf(folder: string, rels: readonly string[]): ParsedTagFile {
       fingerprint: null,
       sha256: null,
       missing: false,
+      favorite: false,
       tags: ['Paris'],
     })),
     definitions: [],

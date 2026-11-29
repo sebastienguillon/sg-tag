@@ -14,6 +14,7 @@ const video: FileSummary = {
   height: 1080,
   durationMs: 65_000,
   offline: true,
+  favorite: false,
 };
 
 describe('FileTile', () => {
@@ -38,5 +39,29 @@ describe('FileTile', () => {
     expect(host.querySelector('.meta')?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       '12.3 MB · 1920×1080 · 1:05',
     );
+    // A star to add it to the favorites, shown on hover.
+    const star = host.querySelector<HTMLElement>('[data-favorite]');
+    expect(star?.classList).not.toContain('on');
+    expect(star?.title).toBe('Add to favorites (F)');
+    expect(host.getAttribute('aria-label')).toBe('clip.mov');
+  });
+
+  it('shows the star of a favorite, and says it is one', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: LibraryStore, useValue: { summary: () => ({ ...video, favorite: true }) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(FileTile);
+    fixture.componentRef.setInput('fileId', 7);
+    fixture.componentRef.setInput('index', 0);
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const star = host.querySelector<HTMLElement>('[data-favorite]');
+    expect(star?.classList).toContain('on');
+    expect(star?.title).toBe('Remove from favorites (F)');
+    expect(star?.querySelector('use')?.getAttribute('href')).toBe('#icon-star-filled');
+    expect(host.getAttribute('aria-label')).toBe('clip.mov, favorite');
   });
 });

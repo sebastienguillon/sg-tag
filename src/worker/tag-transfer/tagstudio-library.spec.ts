@@ -74,6 +74,7 @@ describe('readTagStudioLibrary', () => {
         fingerprint: null,
         sha256: null,
         missing: false,
+        favorite: false,
         tags: ['Paris'],
       },
       expect.objectContaining({ segments: ['top.png'], tags: ['Paris', 'France'] }),
@@ -198,6 +199,66 @@ describe('readTagStudioLibrary', () => {
       expect(parsed.entries[0]?.tags).toEqual(['Archived', 'Paris']);
       // Version 102 has no hidden tags: Archived is hidden from version 103 on.
       expect(details.leftOut).toMatchObject({ builtIn: 2, hidden: 0, colors: 1, categories: 0 });
+    });
+
+    it('makes the files that have Favorite favorites, rather than giving them a tag', async () => {
+      await makeLibrary({
+        tags: [{ id: 1000, name: 'Paris' }],
+        files: [
+          { id: 1, path: 'a.jpg', tags: [1, 1000] },
+          // Favorite only.
+          { id: 2, path: 'b.jpg', tags: [1] },
+          { id: 3, path: 'c.jpg', tags: [1000] },
+        ],
+      });
+
+      const { parsed, details } = await read();
+
+      expect(parsed.definitions.map((definition) => definition.name)).toEqual(['Paris']);
+      expect(
+        parsed.entries.map(({ segments, favorite, tags }) => ({
+          rel: segments[0],
+          favorite,
+          tags,
+        })),
+      ).toEqual([
+        { rel: 'a.jpg', favorite: true, tags: ['Paris'] },
+        { rel: 'b.jpg', favorite: true, tags: [] },
+        { rel: 'c.jpg', favorite: false, tags: ['Paris'] },
+      ]);
+      expect([...parsed.tags.values()]).toEqual(['Paris']);
+      // Archived and Meta Tags; Favorite came over as the star.
+      expect(details.leftOut).toMatchObject({ builtIn: 2, broken: 0 });
+    });
+
+    it('gives the star of Favorite, and Favorite as a parent tag only, when a tag has it', async () => {
+      await makeLibrary({
+        tags: [{ id: 1000, name: 'Best' }],
+        parents: [[1000, 1]],
+        files: [{ id: 1, path: 'a.jpg', tags: [1, 1000] }],
+      });
+
+      const { parsed } = await read();
+
+      expect(parsed.definitions).toContainEqual({
+        name: 'Best',
+        aliases: [],
+        parents: ['Favorite'],
+      });
+      expect(parsed.entries).toMatchObject([{ favorite: true, tags: ['Best'] }]);
+    });
+
+    it('counts Favorite as broken when a file has it but the library lacks it', async () => {
+      await makeLibrary({
+        builtIns: false,
+        tags: [{ id: 1000, name: 'Paris' }],
+        files: [{ id: 1, path: 'a.jpg', tags: [1, 1000] }],
+      });
+
+      const { parsed, details } = await read();
+
+      expect(parsed.entries).toMatchObject([{ favorite: false, tags: ['Paris'] }]);
+      expect(details.leftOut).toMatchObject({ broken: 1 });
     });
 
     it('brings a built-in tag that a tag that comes over has as a parent tag', async () => {

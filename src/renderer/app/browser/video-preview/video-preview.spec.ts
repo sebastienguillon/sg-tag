@@ -15,6 +15,7 @@ const clip: FileDetails = {
   height: 1080,
   durationMs: 65_000,
   offline: false,
+  favorite: false,
   path: '/library/clip.mp4',
   folder: '',
   rootPath: '/library',

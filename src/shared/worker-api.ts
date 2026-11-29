@@ -45,6 +45,13 @@ export interface LibraryApi {
    * made or edited on purpose stays until `deleteTag`.
    */
   readonly removeTags: (fileIds: readonly number[], tagIds: readonly number[]) => void;
+  /** Stars the files (`favorite`), or takes their star. */
+  readonly setFavorite: (fileIds: readonly number[], favorite: boolean) => void;
+  /**
+   * Takes the star from the files when all of them have it, and stars them all otherwise; answers
+   * whether they are favorites now.
+   */
+  readonly toggleFavorite: (fileIds: readonly number[]) => boolean;
   /** Makes a tag that no file has yet. `taken` when the name is one of an existing tag. */
   readonly createTag: (name: string) => TagEditResult;
   /**

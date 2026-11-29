@@ -1,4 +1,5 @@
 @let tagged = taggedFiles();
+@let starred = favorites() ?? 0;
 @let exportState = store.exportState();
 @let importState = store.importState();
 @let progress = store.progress();
@@ -29,6 +30,9 @@
     {{ tagged | number }} tagged file{{ tagged === 1 ? '' : 's' }} · {{ tags | number }} tag{{
       tags === 1 ? '' : 's'
     }}
+    @if (starred > 0) {
+      · {{ starred | number }} {{ starred === 1 ? 'favorite' : 'favorites' }}
+    }
     @if (store.lastExport.hasValue()) {
       @if (store.lastExport.value(); as record) {
         · <span [title]="record.path">Last exported on {{ record.at | date: 'longDate' }}</span>
@@ -83,7 +87,7 @@
   }
 </div>
 @if (nothingToExport) {
-  <p class="hint" [id]="hintId">Nothing to export yet: there is no tag.</p>
+  <p class="hint" [id]="hintId">Nothing to export yet: there is no tag and no favorite.</p>
 } @else if (removing) {
   <p class="hint" [id]="hintId">
     A library folder is being removed: export the tags once that is done.
@@ -112,6 +116,10 @@
         with {{ exported.definitions === 1 ? 'its' : 'their' }} aliases and parent tags
       } @else {
         Exported the tags of {{ exported.files | number }} file{{ exported.files === 1 ? '' : 's' }}
+        @if (exported.favorites > 0) {
+          ({{ exported.favorites | number }}
+          {{ exported.favorites === 1 ? 'favorite' : 'favorites' }})
+        }
         @if (exported.missing > 0) {
           @if (exported.files === 1) {
             (missing from disk)
@@ -206,7 +214,7 @@
       @if (added(); as sentence) {
         {{ sentence }}.
         <!-- Only tags, aliases and parent tags were added: the files did not get any. -->
-        @if (result.assignments === 0 && listedFiles) {
+        @if (result.assignments === 0 && result.favorites === 0 && listedFiles) {
           No file got a new tag.
         }
       } @else if (result.skipped === 0 && listedFiles) {

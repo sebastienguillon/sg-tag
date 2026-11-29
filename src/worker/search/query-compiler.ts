@@ -1,6 +1,6 @@
 import type { SortOrder } from '@shared/model';
 import { tagFold, tagNameText, withoutUnseen } from '@shared/tag-names';
-import { HAS_COPY } from '../library/files-repository';
+import { HAS_COPY, KEPT } from '../library/files-repository';
 import { extensionAliases } from '../library/formats';
 import type { Clause, TagName } from './query-parser';
 
@@ -160,12 +160,12 @@ export function compileQuery(
             );
             break;
           case 'missing':
-            // Untagged files that vanished are only kept a while, in case they moved.
-            add(
-              'f.missing_since IS NOT NULL AND EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = f.id)',
-              [],
-              clause.negated,
-            );
+            // Files with no tag and no star that vanished are only kept a while, in case they
+            // moved.
+            add(`f.missing_since IS NOT NULL AND ${KEPT}`, [], clause.negated);
+            break;
+          case 'favorite':
+            add('f.favorite = 1', [], clause.negated);
             break;
           case 'duplicate':
             add(HAS_COPY, [], clause.negated);
@@ -184,7 +184,7 @@ export function compileQuery(
     }
   }
 
-  // Files that vanished but are kept for their tags only show up when asked for.
+  // Files that vanished but are kept for their tags or their star only show up when asked for.
   const wantsMissing = clauses.some(
     (clause) => clause.type === 'state' && clause.state === 'missing' && !clause.negated,
   );

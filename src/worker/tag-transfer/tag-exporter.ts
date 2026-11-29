@@ -85,6 +85,7 @@ const NOT_SAVED: Reasons = {
 interface Written {
   readonly files: number;
   readonly missing: number;
+  readonly favorites: number;
   /** Distinct tags: of the files, and of the tag lines. */
   readonly tags: number;
   /** Tag lines. */
@@ -108,9 +109,9 @@ interface Running {
 }
 
 /**
- * Exports the tags of every tagged file, missing and offline ones included, to the file the user
- * chose, and every tag made or edited on purpose with its aliases and parent tags (a tag line),
- * whether or not a file has it. The whole export is written in the data folder first, so the
+ * Exports the tags of every tagged file, and every favorite with or without tags, missing and
+ * offline ones included, to the file the user chose, and every tag made or edited on purpose with
+ * its aliases and parent tags (a tag line), whether or not a file has it. The whole export is written in the data folder first, so the
  * chosen file is only opened once there is something complete to put in it, and is deleted rather
  * than left cut short if saving fails or is stopped. One export runs at a time.
  *
@@ -178,10 +179,10 @@ export class TagExporter {
     if (this.current !== null) {
       throw new Error('A tags export is already being written.');
     }
-    if (this.options.tags.count() === 0) {
-      throw new Error('Nothing to export yet: there is no tag.');
+    const total = this.options.files.exportedCount();
+    if (this.options.tags.count() === 0 && total === 0) {
+      throw new Error('Nothing to export yet: there is no tag and no favorite.');
     }
-    const total = this.options.tags.taggedFileCount();
     const controller = new AbortController();
     const exporting = this.run(destination, appVersion, total, controller.signal);
     this.running = {
@@ -216,7 +217,7 @@ export class TagExporter {
     this.file = file;
     this.report({ step: 'exporting', done: 0, total });
     try {
-      const { files, missing, tags, definitions, leftOut } = await this.write(
+      const { files, missing, favorites, tags, definitions, leftOut } = await this.write(
         file,
         appVersion,
         total,
@@ -224,7 +225,7 @@ export class TagExporter {
       );
       await this.save(file, destination, signal);
       this.options.settings.recordTagExport({ at: Date.now(), path: destination, files });
-      return { path: destination, files, missing, tags, definitions, leftOut };
+      return { path: destination, files, missing, favorites, tags, definitions, leftOut };
     } finally {
       await rm(file, { force: true }).catch((error: unknown) => {
         log.warn(`Cannot delete ${file}:`, errorMessage(error));
@@ -282,12 +283,13 @@ export class TagExporter {
     if (written.bytes > this.maxBytes) {
       log.warn(
         `Not saving the tags export: past ${this.maxBytes} bytes with ${written.files} ` +
-          'tagged files written, an import would refuse it',
+          'tagged files and favorites written, an import would refuse it',
       );
       throw new Error(TOO_LARGE);
     }
     log.info(
-      `Exported ${written.files} tagged files and ${written.definitions} tags made on purpose in ` +
+      `Exported ${written.files} files (${written.favorites} favorites) and ` +
+        `${written.definitions} tags made on purpose in ` +
         `${Math.round(performance.now() - started)} ms (${written.read} fingerprints read)`,
     );
     if (written.leftOut > 0) {
@@ -328,11 +330,12 @@ export class TagExporter {
     }
     let count = 0;
     let missing = 0;
+    let favorites = 0;
     // The names of the tags left out of a file, each once.
     const leftOut = new Set<string>();
     let read = 0;
     // Keyset by id: a file renamed or moved meanwhile keeps its place, so it is written once.
-    let page = files.taggedPage(0, PAGE_SIZE);
+    let page = files.exportPage(0, PAGE_SIZE);
     while (page.length > 0 && bytes <= this.maxBytes) {
       const prints = await this.readFingerprints(page, signal);
       signal.throwIfAborted();
@@ -351,13 +354,16 @@ export class TagExporter {
         for (const name of names.slice(held.length)) {
           leftOut.add(name);
         }
-        // A file may have lost its tags meanwhile.
-        if (held.length > 0) {
+        // A file may have lost its tags meanwhile. A favorite is written without any.
+        if (held.length > 0 || row.favorite) {
           const print = row.fingerprint ?? prints.get(row.id) ?? null;
           text += entryLine({ ...row, fingerprint: print }, index, held);
           count++;
           if (row.missing) {
             missing++;
+          }
+          if (row.favorite) {
+            favorites++;
           }
           for (const name of held) {
             written.add(name);
@@ -368,12 +374,13 @@ export class TagExporter {
       this.report({ step: 'exporting', done: Math.min(count, total), total });
       await yieldNow();
       signal.throwIfAborted();
-      page = files.taggedPage((page.at(-1) as TaggedFileRow).id, PAGE_SIZE);
+      page = files.exportPage((page.at(-1) as TaggedFileRow).id, PAGE_SIZE);
     }
     bytes += await writeText(handle, endLine(count, definitions.length));
     return {
       files: count,
       missing,
+      favorites,
       tags: written.size,
       definitions: definitions.length,
       leftOut: leftOut.size,

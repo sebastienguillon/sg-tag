@@ -34,6 +34,17 @@
     <button
       type="button"
       class="icon-button"
+      aria-label="Favorites only"
+      title="Favorites: show only the files you starred"
+      [attr.aria-pressed]="favoritesOnly()"
+      [class.active]="favoritesOnly()"
+      (click)="toggleFavorites()"
+    >
+      <app-icon [name]="favoritesOnly() ? 'star-filled' : 'star'" />
+    </button>
+    <button
+      type="button"
+      class="icon-button"
       aria-label="Untagged files only"
       title="Untagged files: show only files without any tag"
       [attr.aria-pressed]="untaggedOnly()"
@@ -132,6 +143,13 @@
             <app-icon class="empty-icon" name="tag" />
             <h2>Every file has a tag</h2>
             <p>Files without any tag are listed here.</p>
+          } @else if (query().trim().toLowerCase() === favoriteTerm) {
+            <app-icon class="empty-icon" name="star" />
+            <h2>No favorites yet</h2>
+            <p>
+              Click the star on a thumbnail, or select files and press <kbd>F</kbd>, to list them
+              here.
+            </p>
           } @else {
             <app-icon class="empty-icon" name="search" />
             <h2>No files match “{{ query() }}”</h2>

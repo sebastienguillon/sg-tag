@@ -87,8 +87,8 @@ const preview: TagImportPreview = {
   movedItems: [{ exported: '/Users/seb/Pictures/a.jpg', current: '/Users/seb/Pictures/b.jpg' }],
   changedItems: [{ exported: '/Users/seb/Pictures/c.jpg', current: '/Users/seb/Pictures/c.jpg' }],
   missedItems: [{ exported: '/Volumes/Archive/d.jpg', reason: 'folder' }],
-  additions: { assignments: 3_401, files: 2_971, newTags: 9 },
-  additionsWithChanged: { assignments: 3_410, files: 2_980, newTags: 9 },
+  additions: { assignments: 3_401, files: 2_971, newTags: 9, favorites: 0 },
+  additionsWithChanged: { assignments: 3_410, files: 2_980, newTags: 9, favorites: 0 },
   definitions: noDefinitions,
 };
 
@@ -138,8 +138,8 @@ const tagsOnlyPreview: TagImportPreview = {
   ...restore,
   found: { samePlace: 0, moved: 0, shared: 0 },
   folders: [],
-  additions: { assignments: 0, files: 0, newTags: 0 },
-  additionsWithChanged: { assignments: 0, files: 0, newTags: 0 },
+  additions: { assignments: 0, files: 0, newTags: 0, favorites: 0 },
+  additionsWithChanged: { assignments: 0, files: 0, newTags: 0, favorites: 0 },
   definitions: { ...noDefinitions, created: 1, links: 1 },
 };
 
@@ -147,6 +147,7 @@ const result: TagImportResult = {
   assignments: 3_410,
   files: 2_980,
   newTags: 9,
+  favorites: 0,
   skipped: 3,
   notFound: 112,
   definitions: { created: 0, aliases: 0, links: 0, skipped: 0 },
@@ -273,7 +274,7 @@ describe('TagTransfer', () => {
     expect(exportButton?.disabled).toBe(false);
     expect(exportButton?.getAttribute('aria-disabled')).toBe('true');
     const hint = document.getElementById(exportButton?.getAttribute('aria-describedby') ?? '');
-    expect(text(hint)).toBe('Nothing to export yet: there is no tag.');
+    expect(text(hint)).toBe('Nothing to export yet: there is no tag and no favorite.');
     exportButton?.focus();
     exportButton?.click();
     await render();
@@ -289,6 +290,7 @@ describe('TagTransfer', () => {
         path: EXPORT_PATH,
         files: 0,
         missing: 0,
+        favorites: 0,
         tags: 2,
         definitions: 2,
         leftOut: 0,
@@ -313,6 +315,7 @@ describe('TagTransfer', () => {
         path: EXPORT_PATH,
         files: 0,
         missing: 0,
+        favorites: 0,
         tags: 1,
         definitions: 1,
         leftOut: 0,
@@ -339,7 +342,9 @@ describe('TagTransfer', () => {
     listing.resolve([]);
     await render();
     expect(button('Export tags…')?.getAttribute('aria-disabled')).toBe('true');
-    expect(text(host.querySelector('.hint'))).toBe('Nothing to export yet: there is no tag.');
+    expect(text(host.querySelector('.hint'))).toBe(
+      'Nothing to export yet: there is no tag and no favorite.',
+    );
   });
 
   it('keeps the focus on the busy buttons and shows the progress of an export', async () => {
@@ -364,6 +369,7 @@ describe('TagTransfer', () => {
       path: EXPORT_PATH,
       files: 12_345,
       missing: 0,
+      favorites: 0,
       tags: 87,
       definitions: 0,
       leftOut: 0,
@@ -391,7 +397,15 @@ describe('TagTransfer', () => {
   it('says where the tags were exported, and how many files were missing', async () => {
     const path = EXPORT_PATH;
     exportTags = () =>
-      Promise.resolve({ path, files: 12_345, missing: 0, tags: 87, definitions: 0, leftOut: 0 });
+      Promise.resolve({
+        path,
+        files: 12_345,
+        missing: 0,
+        favorites: 0,
+        tags: 87,
+        definitions: 0,
+        leftOut: 0,
+      });
     button('Export tags…')?.click();
     await render();
     expect(text(host.querySelector('[role="status"]'))).toBe(
@@ -400,7 +414,15 @@ describe('TagTransfer', () => {
     expect(worker.callsTo('getLastTagExport')).toHaveLength(2);
 
     exportTags = () =>
-      Promise.resolve({ path, files: 12_345, missing: 12, tags: 87, definitions: 0, leftOut: 0 });
+      Promise.resolve({
+        path,
+        files: 12_345,
+        missing: 12,
+        favorites: 0,
+        tags: 87,
+        definitions: 0,
+        leftOut: 0,
+      });
     button('Export tags…')?.click();
     await render();
     expect(text(host.querySelector('[role="status"]'))).toBe(
@@ -408,7 +430,15 @@ describe('TagTransfer', () => {
     );
 
     exportTags = () =>
-      Promise.resolve({ path, files: 1, missing: 1, tags: 1, definitions: 0, leftOut: 0 });
+      Promise.resolve({
+        path,
+        files: 1,
+        missing: 1,
+        favorites: 0,
+        tags: 1,
+        definitions: 0,
+        leftOut: 0,
+      });
     button('Export tags…')?.click();
     await render();
     expect(text(host.querySelector('[role="status"]'))).toBe(
@@ -419,7 +449,15 @@ describe('TagTransfer', () => {
   it('says how many tags were exported with their aliases and parent tags', async () => {
     const path = EXPORT_PATH;
     exportTags = () =>
-      Promise.resolve({ path, files: 12_345, missing: 12, tags: 87, definitions: 40, leftOut: 0 });
+      Promise.resolve({
+        path,
+        files: 12_345,
+        missing: 12,
+        favorites: 0,
+        tags: 87,
+        definitions: 40,
+        leftOut: 0,
+      });
     button('Export tags…')?.click();
     await render();
     expect(text(host.querySelector('[role="status"]'))).toBe(
@@ -427,7 +465,15 @@ describe('TagTransfer', () => {
     );
 
     exportTags = () =>
-      Promise.resolve({ path, files: 1, missing: 0, tags: 2, definitions: 1, leftOut: 0 });
+      Promise.resolve({
+        path,
+        files: 1,
+        missing: 0,
+        favorites: 0,
+        tags: 2,
+        definitions: 1,
+        leftOut: 0,
+      });
     button('Export tags…')?.click();
     await render();
     expect(text(host.querySelector('[role="status"]'))).toBe(
@@ -440,7 +486,15 @@ describe('TagTransfer', () => {
     const limits = 'a tags export cannot hold more than 1,000 tags on one file.';
     // Distinct tags: one on 1,203 files is left out once.
     exportTags = () =>
-      Promise.resolve({ path, files: 12_345, missing: 12, tags: 87, definitions: 0, leftOut: 3 });
+      Promise.resolve({
+        path,
+        files: 12_345,
+        missing: 12,
+        favorites: 0,
+        tags: 87,
+        definitions: 0,
+        leftOut: 3,
+      });
     button('Export tags…')?.click();
     await render();
     expect(text(host.querySelector('[role="status"]'))).toBe(
@@ -448,7 +502,15 @@ describe('TagTransfer', () => {
     );
 
     exportTags = () =>
-      Promise.resolve({ path, files: 1, missing: 0, tags: 2, definitions: 0, leftOut: 1 });
+      Promise.resolve({
+        path,
+        files: 1,
+        missing: 0,
+        favorites: 0,
+        tags: 2,
+        definitions: 0,
+        leftOut: 1,
+      });
     button('Export tags…')?.click();
     await render();
     expect(text(host.querySelector('[role="status"]'))).toBe(
@@ -473,6 +535,7 @@ describe('TagTransfer', () => {
       path: EXPORT_PATH,
       files: 12_345,
       missing: 0,
+      favorites: 0,
       tags: 87,
       definitions: 0,
       leftOut: 0,
@@ -670,8 +733,8 @@ describe('TagTransfer', () => {
   it('offers only Check again and Close when there is nothing to add', async () => {
     const nothingToAdd: TagImportPreview = {
       ...restore,
-      additions: { assignments: 0, files: 0, newTags: 0 },
-      additionsWithChanged: { assignments: 0, files: 0, newTags: 0 },
+      additions: { assignments: 0, files: 0, newTags: 0, favorites: 0 },
+      additionsWithChanged: { assignments: 0, files: 0, newTags: 0, favorites: 0 },
     };
     await openPreview(nothingToAdd);
     expect(text(host.querySelector('.summary'))).toBe(
@@ -787,6 +850,7 @@ describe('TagTransfer', () => {
       assignments: 0,
       files: 0,
       newTags: 0,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: { created: 1, aliases: 0, links: 1, skipped: 0 },
@@ -845,8 +909,8 @@ describe('TagTransfer', () => {
   it('imports aliases and parent tags although no file gets a tag', async () => {
     const aliasesOnly: TagImportPreview = {
       ...restore,
-      additions: { assignments: 0, files: 0, newTags: 0 },
-      additionsWithChanged: { assignments: 0, files: 0, newTags: 0 },
+      additions: { assignments: 0, files: 0, newTags: 0, favorites: 0 },
+      additionsWithChanged: { assignments: 0, files: 0, newTags: 0, favorites: 0 },
       definitions: { ...noDefinitions, aliases: 2, links: 1 },
     };
     worker.respond('applyTagImport', () => ({
@@ -854,6 +918,7 @@ describe('TagTransfer', () => {
       assignments: 0,
       files: 0,
       newTags: 0,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
       definitions: { created: 0, aliases: 2, links: 1, skipped: 0 },
@@ -938,7 +1003,7 @@ describe('TagTransfer', () => {
     const adding = Promise.withResolvers<undefined>();
     worker.respond('addRoot', async (path) => {
       await adding.promise;
-      return { id: 2, path, online: true, fileCount: 0, taggedCount: 0 };
+      return { id: 2, path, online: true, fileCount: 0, taggedCount: 0, favoriteCount: 0 };
     });
     let exports = 0;
     exportTags = () => {
@@ -1030,6 +1095,7 @@ describe('TagTransfer', () => {
       assignments: 0,
       files: 0,
       newTags: 0,
+      favorites: 0,
       skipped: 0,
       notFound: 0,
     };
@@ -1073,6 +1139,7 @@ describe('TagTransfer', () => {
         assignments: 0,
         files: 0,
         newTags: 0,
+        favorites: 0,
         definitions: { created: 1, aliases: 1, links: 0, skipped: 0 },
       }),
     ).toBe('Created 1 new tag, and added 1 alias. No file got a new tag.');
@@ -1083,6 +1150,7 @@ describe('TagTransfer', () => {
           assignments: 0,
           files: 0,
           newTags: 0,
+          favorites: 0,
           definitions: { created: 0, aliases: 0, links: 0, skipped: 0 },
         },
         tagsOnly,
@@ -1422,8 +1490,8 @@ describe('TagTransfer', () => {
       ],
       movedItems: [],
       missedItems: [],
-      additions: { assignments: 5_017, files: 5_000, newTags: 0 },
-      additionsWithChanged: { assignments: 5_017, files: 5_000, newTags: 0 },
+      additions: { assignments: 5_017, files: 5_000, newTags: 0, favorites: 0 },
+      additionsWithChanged: { assignments: 5_017, files: 5_000, newTags: 0, favorites: 0 },
       definitions: { ...noDefinitions, created: 64, links: 45 },
     };
 
@@ -1524,6 +1592,7 @@ describe('TagTransfer', () => {
         assignments: 5_017,
         files: 5_000,
         newTags: 0,
+        favorites: 0,
         skipped: 2,
         notFound: 3,
         definitions: { created: 64, aliases: 0, links: 45, skipped: 0 },
@@ -1603,8 +1672,8 @@ describe('TagTransfer', () => {
         { exported: '/Users/seb/Pictures/Drama/One/b.jpg', reason: 'ambiguous' },
         { exported: '/Users/seb/Pictures/Drama/notes.pdf', reason: 'notMedia' },
       ],
-      additions: { assignments: 4_780, files: 2_914, newTags: 0 },
-      additionsWithChanged: { assignments: 4_780, files: 2_914, newTags: 0 },
+      additions: { assignments: 4_780, files: 2_914, newTags: 0, favorites: 0 },
+      additionsWithChanged: { assignments: 4_780, files: 2_914, newTags: 0, favorites: 0 },
       definitions: { ...noDefinitions, created: 296, aliases: 61, links: 43 },
     };
 

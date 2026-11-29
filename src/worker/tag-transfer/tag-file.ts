@@ -18,6 +18,9 @@ export const TAG_FILE_FORMAT = 'sg-tag/tags';
  * Version 2 also has tag lines (`tagLine`), written before the file lines: each describes a tag
  * made or edited on purpose, with its aliases and parent tags. The kind of a line comes from its
  * keys: a tag line has `tag`, the last line `end`, and every other line is a file line.
+ *
+ * A file line says whether its file is a favorite (`favorite`), and lists a favorite with no tag.
+ * A reader that does not know `favorite` leaves out such a line, with no valid tag: nothing else.
  */
 export const TAG_FILE_VERSION = 2;
 /**
@@ -63,10 +66,10 @@ export const MAX_SEGMENT_LENGTH = NFC_GROWTH * MAX_NAME_LENGTH;
  *   comma-separated: 1,000 × (1,024 × 6 + 3) + 1 = 6,147,001 bytes;
  * - `rel`, 98,301 units (`MAX_REL_LENGTH`), and `path`, 32,767 (`MAX_PATH_LENGTH`), quoted:
  *   (98,301 + 32,767) × 6 + 4 = 786,412 bytes;
- * - the keys and the other values at their longest: 229 bytes;
- * 6,933,642 bytes in all, within 7 MiB. A name counts by its length alone, whatever characters it
+ * - the keys and the other values at their longest: 246 bytes;
+ * 6,933,659 bytes in all, within 7 MiB. A name counts by its length alone, whatever characters it
  * holds. The exporter itself writes a name in 3 bytes a unit at most, since a name holds no
- * control character, and so no line longer than 3,861,642 bytes: the bound is that of a tags
+ * control character, and so no line longer than 3,861,659 bytes: the bound is that of a tags
  * export written by another program, which may escape every character. Parsing a line this long
  * takes about 20 ms, however it is made (`MAX_LINE_NODES`); its `rel` and its tags are normalised
  * in slices (`segmentsOf`, `tagsOf`).
@@ -82,7 +85,7 @@ export const MAX_LINE_BYTES = 7 * 1024 * 1024;
  */
 export const MAX_HEADER_BYTES = MAX_LINE_BYTES;
 /**
- * Arrays, objects and keys of a file line; an exported one has 2 arrays and objects, and 9 keys.
+ * Arrays, objects and keys of a file line; an exported one has 2 arrays and objects, and 10 keys.
  * They make a line slow to parse far more than its length does (`MAX_LINE_BYTES` of nested arrays
  * take JSON.parse about 200 ms), so a line with more is left out unparsed.
  */
@@ -182,9 +185,11 @@ export interface ImportEntry {
   readonly fingerprint: string | null;
   readonly sha256: string | null;
   readonly missing: boolean;
+  /** Starred: importing makes the file found a favorite. */
+  readonly favorite: boolean;
   /**
    * The names of its tags, as `normalizeTagName` leaves them, each tag once (`tagKey`): at most
-   * `MAX_TAGS`.
+   * `MAX_TAGS`. None for a favorite with no tag.
    */
   readonly tags: readonly string[];
 }
@@ -224,7 +229,9 @@ export function headerLine(header: TagFileHeader & { readonly fingerprint: strin
   });
 }
 
-/** The line of a tagged file, in library folder `rootIndex` of the header's `roots`. */
+/**
+ * The line of a tagged file or a favorite, in library folder `rootIndex` of the header's `roots`.
+ */
 export function entryLine(row: TaggedFileRow, rootIndex: number, tags: readonly string[]): string {
   return line({
     root: rootIndex,
@@ -235,6 +242,7 @@ export function entryLine(row: TaggedFileRow, rootIndex: number, tags: readonly 
     fingerprint: row.fingerprint,
     sha256: row.contentHash,
     missing: row.missing,
+    favorite: row.favorite,
     tags,
   });
 }
@@ -448,7 +456,10 @@ interface ReadHeader {
   readonly sameScheme: boolean;
 }
 
-type ReadEntry = Omit<ImportEntry, 'tags'> & { readonly tags: string[] };
+type ReadEntry = Omit<ImportEntry, 'tags' | 'favorite'> & {
+  readonly tags: string[];
+  favorite: boolean;
+};
 
 /** A file line, checked. */
 interface ReadLine {
@@ -626,6 +637,8 @@ class TagFileParser {
       });
       return leftOut;
     }
+    // A favorite on any of its lines.
+    earlier.favorite ||= entry.favorite;
     let known = this.mergedKeys.get(earlier);
     if (known === undefined) {
       known = new Set(earlier.tags.map(tagKey));
@@ -806,8 +819,10 @@ async function readLine(
   ) {
     return 'invalid size or date';
   }
+  // A favorite needs no tag: its line may list none, or none that can be read.
+  const favorite = value['favorite'] === true;
   const tags = await tagsOf(value['tags'], slicer);
-  if (tags === null || tags.byKey.size === 0) {
+  if (!favorite && (tags === null || tags.byKey.size === 0)) {
     return 'no valid tag';
   }
   const { path, fingerprint, sha256 } = value;
@@ -821,10 +836,12 @@ async function readLine(
       fingerprint: sameScheme ? matching(fingerprint, FINGERPRINT) : null,
       sha256: matching(sha256, SHA256),
       missing: value['missing'] === true,
-      tags: [...tags.byKey.values()],
+      favorite,
+      tags: [...(tags?.byKey.values() ?? [])],
     },
-    keys: [...tags.byKey.keys()],
-    leftOut: tags.leftOut,
+    keys: [...(tags?.byKey.keys() ?? [])],
+    // A favorite's list of tags may be left out, or empty: nothing is left out then.
+    leftOut: tags?.leftOut ?? !(value['tags'] === undefined || value['tags'] === null),
   };
 }
 

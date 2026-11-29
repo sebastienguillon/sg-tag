@@ -162,6 +162,20 @@ describe('migrate', () => {
     ]);
   });
 
+  it('makes no file a favorite when it adds favorites', () => {
+    const db = libraryAt(3);
+    db.exec(`
+      INSERT INTO files (id, root_id, path, dir, name, ext, kind, size, mtime_ms)
+      VALUES (1, 1, '/library/a.jpg', '', 'a.jpg', 'jpg', 'image', 1000, 1);`);
+
+    migrate(db);
+
+    expect(db.prepare('SELECT id, favorite FROM files').all()).toEqual([{ id: 1, favorite: 0 }]);
+    expect(() => db.prepare('UPDATE files SET favorite = 2').run()).toThrow(
+      'CHECK constraint failed',
+    );
+  });
+
   it('forgets the latest tags export, which can no longer be imported, and keeps the settings', () => {
     const db = libraryAt(2);
     const settings = new SettingsRepository(db);

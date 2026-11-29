@@ -82,6 +82,15 @@ export class Library {
       this.tags.removeFromFiles(fileIds, tagIds);
       this.broadcast('tagsChanged', null);
     },
+    setFavorite: (fileIds, favorite) => {
+      this.files.setFavorite(fileIds, favorite);
+      this.onFavoritesChanged(fileIds);
+    },
+    toggleFavorite: (fileIds) => {
+      const favorite = this.files.toggleFavorite(fileIds);
+      this.onFavoritesChanged(fileIds);
+      return favorite;
+    },
     // The calls from here to `mergeTags` change the definition of tags: which tags exist, their
     // names, their aliases and their parent tags. The rule each of them follows:
     // - While a tags export is being written or a tags import applied (`transferringTags`), it
@@ -461,6 +470,16 @@ export class Library {
     this.thumbnails.remove(changes.deleted).catch((error: unknown) => {
       log.warn('Cannot delete cached thumbnails:', errorMessage(error));
     });
+  }
+
+  /** Files were starred, or lost their star. */
+  private onFavoritesChanged(ids: readonly number[]): void {
+    // Tiles show the star, and `is:favorite` finds other files.
+    this.markChanged(ids);
+    // Library folders count their favorites.
+    this.broadcast('rootsChanged', null);
+    // Recognised after a move to another drive, as a tagged file is.
+    this.fingerprinter.prioritize(ids);
   }
 
   private onIndexerStateChange(): void {

@@ -53,16 +53,46 @@
   color: var(--video-accent);
 }
 
-.offline {
+.corner {
   position: absolute;
   top: 6px;
   right: 6px;
+  display: flex;
+  gap: 4px;
+}
+
+.offline,
+.favorite {
   display: inline-flex;
   padding: 3px;
   border-radius: 999px;
   background: var(--badge-bg);
+}
+
+.offline {
   color: var(--warning);
   font-size: 12px;
+}
+
+/* An outline on hover, to add the file to the favorites; always there, filled, for a favorite. */
+.favorite {
+  color: var(--badge-text);
+  font-size: 14px;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 120ms ease-out,
+    color 120ms ease-out;
+}
+
+:host(:hover) .favorite,
+.favorite.on {
+  opacity: 1;
+}
+
+.favorite.on,
+.favorite:hover {
+  color: var(--favorite);
 }
 
 .info {

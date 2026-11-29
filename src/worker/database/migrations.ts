@@ -151,4 +151,13 @@ export const MIGRATIONS: readonly string[] = [
 
   CREATE INDEX file_tags_tag ON file_tags (tag_id, file_id);
   `,
+
+  /* sql */ `
+  -- A favorite is kept when it goes missing from disk, as a tagged file is, and a tags export
+  -- writes it whether or not it has tags.
+  ALTER TABLE files ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0 CHECK (favorite IN (0, 1));
+
+  -- is:favorite, and the favorites a tags export writes, without reading every file.
+  CREATE INDEX files_favorite ON files (id) WHERE favorite = 1;
+  `,
 ];

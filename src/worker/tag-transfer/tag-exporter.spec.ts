@@ -214,6 +214,7 @@ describe('TagExporter', () => {
       path: destination,
       files: 3,
       missing: 1,
+      favorites: 0,
       tags: 2,
       definitions: 0,
       leftOut: 0,
@@ -229,7 +230,13 @@ describe('TagExporter', () => {
       fingerprint: FINGERPRINT_SCHEME,
       roots: [{ path: '/drive' }, { path: '/library' }],
     });
-    const defaults = { fingerprint: null, sha256: null, missing: false, tags: ['Japan 2024'] };
+    const defaults = {
+      fingerprint: null,
+      sha256: null,
+      missing: false,
+      favorite: false,
+      tags: ['Japan 2024'],
+    };
     expect(lines.slice(1)).toEqual([
       {
         ...defaults,
@@ -599,8 +606,8 @@ describe('TagExporter', () => {
     await expect(exporter.export(destination, APP)).rejects.toThrow(TOO_LARGE);
     expect(warn).toHaveBeenCalledWith(
       '[tag-transfer]',
-      'Not saving the tags export: past 10000 bytes with 1000 tagged files written, ' +
-        'an import would refuse it',
+      'Not saving the tags export: past 10000 bytes with 1000 tagged files and favorites ' +
+        'written, an import would refuse it',
     );
     // The files of the next page are neither read nor written.
     expect(reads).toHaveLength(1_000);
@@ -816,11 +823,39 @@ describe('TagExporter', () => {
     expect(settings.lastTagExport()).toMatchObject({ files: 0 });
   });
 
-  it('refuses to export when there is no tag, and creates nothing', async () => {
+  it('exports favorites, with or without tags, in a library that has no tag', async () => {
+    const starred = library.addFile('starred.jpg');
+    const gone = library.addFile('gone.jpg', { missingSince: 1 });
+    library.addFile('other.jpg');
+    library.files.setFavorite([starred, gone], true);
+
+    expect(await exporter.export(destination, APP)).toEqual({
+      path: destination,
+      files: 2,
+      missing: 1,
+      favorites: 2,
+      tags: 0,
+      definitions: 0,
+      leftOut: 0,
+    });
+    expect(await entriesOf()).toMatchObject([
+      { rel: 'starred.jpg', missing: false, favorite: true, tags: [] },
+      { rel: 'gone.jpg', missing: true, favorite: true, tags: [] },
+    ]);
+
+    library.tags.addToFiles([starred], ['t']);
+    expect(await exporter.export(destination, APP)).toMatchObject({ files: 2, favorites: 2 });
+    expect(await entriesOf()).toMatchObject([
+      { rel: 'starred.jpg', favorite: true, tags: ['t'] },
+      { rel: 'gone.jpg', favorite: true, tags: [] },
+    ]);
+  });
+
+  it('refuses to export when there is no tag and no favorite, and creates nothing', async () => {
     library.addFile('photo.jpg');
 
     await expect(exporter.export(destination, APP)).rejects.toThrow(
-      'Nothing to export yet: there is no tag.',
+      'Nothing to export yet: there is no tag and no favorite.',
     );
     expect(existsSync(exportsDir)).toBe(false);
     expect(existsSync(destination)).toBe(false);

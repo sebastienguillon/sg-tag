@@ -25,6 +25,8 @@
   --badge-text: #ffffff;
   --image-accent: #7cc4ff;
   --video-accent: #ffb454;
+  /* The star of a favorite, drawn on a badge in both themes: the yellow of the app icon. */
+  --favorite: #f4ce23;
   --shadow: 0 8px 28px rgb(0 0 0 / 16%), 0 1px 3px rgb(0 0 0 / 10%);
 
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell, sans-serif;

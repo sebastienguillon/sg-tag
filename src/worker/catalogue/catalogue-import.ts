@@ -132,6 +132,7 @@ export function catalogueImport(
       fingerprint: null,
       sha256: null,
       missing: false,
+      favorite: false,
       tags: names,
     });
     places.push({ segments: row.segments, size: row.size, mtimeMs: row.mtimeMs });

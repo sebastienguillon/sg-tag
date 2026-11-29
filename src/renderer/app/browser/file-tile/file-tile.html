@@ -18,11 +18,22 @@
   <span class="badge" [class.video]="current.kind === 'video'">
     <app-icon [name]="kindIcon()" />{{ current.format }}
   </span>
-  @if (current.offline) {
-    <span class="offline" title="On a drive that is not connected">
-      <app-icon name="hard-drive" />
+  <span class="corner">
+    @if (current.offline) {
+      <span class="offline" title="On a drive that is not connected">
+        <app-icon name="hard-drive" />
+      </span>
+    }
+    <!-- Its clicks are handled by the grid, as those of every tile. -->
+    <span
+      class="favorite"
+      data-favorite
+      [class.on]="current.favorite"
+      [title]="current.favorite ? 'Remove from favorites (F)' : 'Add to favorites (F)'"
+    >
+      <app-icon [name]="current.favorite ? 'star-filled' : 'star'" />
     </span>
-  }
+  </span>
   <span class="info" aria-hidden="true">
     <span class="name">{{ current.name }}</span>
     <span class="meta">

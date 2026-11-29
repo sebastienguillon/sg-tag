@@ -18,6 +18,7 @@ function summary(id: number, name = `file-${id}.jpg`): FileSummary {
     height: null,
     durationMs: null,
     offline: false,
+    favorite: false,
   };
 }
 
@@ -145,6 +146,40 @@ describe('LibraryStore', () => {
     await settle();
     expect(worker.callsTo('getFiles').at(-1)).toEqual([[1]]);
     expect(store.summary(1)?.name).toBe('after.jpg');
+  });
+
+  it('shows a star on tiles at once, and as the worker has it when the change fails', async () => {
+    const { store, worker } = setup();
+    worker.respond('getFiles', (ids) => ids.map((id) => summary(id)));
+    store.ensureLoaded([1, 2]);
+    await settle();
+    let fail = false;
+    worker.respond('setFavorite', () => (fail ? Promise.reject(new Error('gone')) : undefined));
+
+    const starring = store.setFavorite([1], true);
+    expect(store.summary(1)?.favorite).toBe(true);
+    await starring;
+    expect(worker.callsTo('setFavorite')).toEqual([[[1], true]]);
+
+    fail = true;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await expect(store.setFavorite([2], true)).rejects.toThrow('gone');
+    // Fetched again from the worker once visible.
+    store.ensureLoaded([2]);
+    await settle();
+    expect(store.summary(2)?.favorite).toBe(false);
+  });
+
+  it('toggles the star of several files as the worker answers', async () => {
+    const { store, worker } = setup();
+    worker.respond('getFiles', (ids) => ids.map((id) => summary(id)));
+    store.ensureLoaded([1, 2]);
+    await settle();
+    worker.respond('toggleFavorite', () => true);
+
+    await store.toggleFavorite([1, 2]);
+    expect(worker.callsTo('toggleFavorite')).toEqual([[[1, 2]]]);
+    expect([store.summary(1)?.favorite, store.summary(2)?.favorite]).toEqual([true, true]);
   });
 
   it('refreshes a text search and prunes the selection when its catalogue is removed', async () => {

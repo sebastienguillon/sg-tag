@@ -159,6 +159,11 @@ export class FileGrid {
 
   protected onClick(event: MouseEvent): void {
     const index = tileIndex(event.target);
+    // The star of a tile adds that file to the favorites, or takes it out: the selection stays.
+    if (index !== null && isStar(event.target)) {
+      this.toggleStar(index);
+      return;
+    }
     if (index !== null) {
       this.store.select(index, this.selectMode(event));
     } else if (!event.shiftKey && !this.hasModifier(event)) {
@@ -167,6 +172,10 @@ export class FileGrid {
   }
 
   protected onDoubleClick(event: MouseEvent): void {
+    // Two quick clicks on a star toggle it twice: they open nothing.
+    if (isStar(event.target)) {
+      return;
+    }
     const index = tileIndex(event.target);
     const id = index === null ? undefined : this.ids()[index];
     if (id !== undefined) {
@@ -246,10 +255,25 @@ export class FileGrid {
         }
         this.tagRequested.emit();
         break;
+      case 'f':
+        if (this.hasModifier(event) || this.selection().size === 0) {
+          return;
+        }
+        void this.store.toggleFavorite([...this.selection()]);
+        break;
       default:
         return;
     }
     event.preventDefault();
+  }
+
+  /** Adds the file at `index` to the favorites, or takes it out, as its star shows it. */
+  private toggleStar(index: number): void {
+    const id = this.ids()[index];
+    const file = id === undefined ? undefined : this.store.summary(id);
+    if (file) {
+      this.store.setFavorite([file.id], !file.favorite).catch(() => undefined);
+    }
   }
 
   /** Scrolls the least needed to bring the row of `index` fully into view. */
@@ -277,6 +301,11 @@ export class FileGrid {
   private hasModifier(event: MouseEvent | KeyboardEvent): boolean {
     return this.isMac ? event.metaKey : event.ctrlKey;
   }
+}
+
+/** `target` is the star of a tile, or inside it. */
+function isStar(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-favorite]') !== null;
 }
 
 function tileIndex(target: EventTarget | null): number | null {

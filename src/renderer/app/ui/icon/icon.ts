@@ -22,7 +22,9 @@ export type IconName =
   | 'panel'
   | 'play'
   | 'copy'
-  | 'pencil';
+  | 'pencil'
+  | 'star'
+  | 'star-filled';
 
 /** A symbol from the sprite rendered once by `IconSprite`; sized by `font-size`, coloured by `color`. */
 @Component({

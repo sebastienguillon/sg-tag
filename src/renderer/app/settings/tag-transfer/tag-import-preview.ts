@@ -245,9 +245,10 @@ export class TagImportPreview {
   protected readonly additions = computed(() =>
     this.includeChanged() ? this.preview().additionsWithChanged : this.preview().additions,
   );
-  /** Files found get tags they do not have yet. */
+  /** Files found get tags they do not have yet, or the star. */
   protected readonly tagsFiles = computed(
-    () => !this.nothingFound() && this.additions().assignments > 0,
+    () =>
+      !this.nothingFound() && (this.additions().assignments > 0 || this.additions().favorites > 0),
   );
   /** The tags the tags export describes add tags, aliases or parent tags, whatever the files. */
   protected readonly definesTags = computed(() => {
@@ -264,11 +265,14 @@ export class TagImportPreview {
   /** What importing adds, as the summary says it after `Importing`. */
   protected readonly adds = computed(() => {
     const { definitions } = this.preview();
-    const toFiles = this.tagsFiles() ? this.additions() : { assignments: 0, files: 0, newTags: 0 };
+    const toFiles = this.tagsFiles()
+      ? this.additions()
+      : { assignments: 0, files: 0, newTags: 0, favorites: 0 };
     return importAdditions(
       {
         assignments: toFiles.assignments,
         files: toFiles.files,
+        favorites: toFiles.favorites,
         // The tags described are made whether or not a file gets them; the others with a file.
         newTags: definitions.created + toFiles.newTags,
         aliases: definitions.aliases,

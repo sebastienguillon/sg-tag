@@ -44,6 +44,7 @@ const photo: FileDetails = {
   height: null,
   durationMs: null,
   offline: false,
+  favorite: false,
   path: '/library/beach.jpg',
   folder: '',
   rootPath: '/library',
@@ -181,42 +182,89 @@ describe('DetailsPanel', () => {
     expect(store.query()).toBe('tag:"New York"');
   });
 
-  it('shows why text matched and starts the preview at the selected transcript passage', async () => {
-    await reload({ ...photo, kind: 'video', format: 'MP4', codec: 'h264' });
-    worker.respond('getCatalogueMatches', (_id, query): readonly CatalogueTextMatch[] =>
-      query === '"riot shield"'
-        ? [{ kind: 'description', text: 'A pizza is held up like a riot shield.' }]
-        : [
-            {
-              kind: 'transcript',
-              text: 'How do you put an elephant in a fridge?',
-              startSeconds: 5.84,
-              endSeconds: 9,
-            },
-          ],
-    );
-    const store = TestBed.inject(LibraryStore);
-    store.query.set('"riot shield"');
-    await render();
-    expect(host.querySelector('.search-matches')?.textContent).toContain('like a riot shield');
+  it('adds the file to the favorites with the star on its preview, and takes it out', async () => {
+    worker.respond('setFavorite', () => undefined);
+    const star = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('.preview-frame [aria-label="Favorite"]');
+    expect(star()?.getAttribute('aria-pressed')).toBe('false');
 
-    store.query.set('elephant');
+    star()?.click();
     await render();
-    expect(worker.callsTo('getCatalogueMatches').at(-1)).toEqual([photo.id, 'elephant']);
-    expect(host.querySelector('.search-matches')?.textContent).toContain('an elephant');
-    expect(host.querySelector('.search-matches')?.textContent).not.toContain('riot shield');
-    expect(host.querySelector('video')).toBeNull();
-    host.querySelector<HTMLButtonElement>('button[aria-label="Play at 0:05.84"]')!.click();
-    await render();
-    const video = host.querySelector('video')!;
-    Object.defineProperty(video, 'videoWidth', { value: 1920 });
-    video.dispatchEvent(new Event('loadedmetadata'));
-    expect(video.currentTime).toBe(5.84);
+    expect(worker.callsTo('setFavorite')).toEqual([[[photo.id], true]]);
+    // At once, before the details come back from the worker.
+    expect(star()?.getAttribute('aria-pressed')).toBe('true');
 
-    store.query.set('tag:Japan');
+    await reload({ ...photo, favorite: true });
+    star()?.click();
     await render();
-    expect(host.querySelector('.search-matches')).toBeNull();
+    expect(worker.callsTo('setFavorite').at(-1)).toEqual([[photo.id], false]);
+    expect(star()?.getAttribute('aria-pressed')).toBe('false');
   });
+
+  it('puts the star back, and says why, when the file could not be added to the favorites', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    worker.respond('setFavorite', () => Promise.reject(new Error('The file is gone.')));
+    const star = host.querySelector<HTMLButtonElement>('[aria-label="Favorite"]');
+
+    star?.click();
+    await render();
+    expect(star?.getAttribute('aria-pressed')).toBe('false');
+    expect(host.querySelector('.tags > [role="alert"]')?.textContent).toContain(
+      'The file is gone.',
+    );
+  });
+
+  it('says why a file missing from disk is kept: its tags, its star, or both', async () => {
+    const notice = (): string =>
+      host.querySelector('.notice')?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+    const tags = [{ id: 10, name: 'Japan' }];
+    await reload({ ...photo, missing: true, tags });
+    expect(notice()).toContain('It is kept because it is tagged, and will be matched again');
+    await reload({ ...photo, missing: true, tags: [], favorite: true });
+    expect(notice()).toContain('It is kept because it is a favorite, and');
+    await reload({ ...photo, missing: true, tags, favorite: true });
+    expect(notice()).toContain('It is kept because it is tagged and a favorite, and');
+  });
+
+  it.each(['Play video', 'Play at 0:05.84'])(
+    'shows the search match and starts at the matching passage using %s',
+    async (playLabel) => {
+      await reload({ ...photo, kind: 'video', format: 'MP4', codec: 'h264' });
+      worker.respond('getCatalogueMatches', (_id, query): readonly CatalogueTextMatch[] =>
+        query === '"riot shield"'
+          ? [{ kind: 'description', text: 'A pizza is held up like a riot shield.' }]
+          : [
+              {
+                kind: 'transcript',
+                text: 'How do you put an elephant in a fridge?',
+                startSeconds: 5.84,
+                endSeconds: 9,
+              },
+            ],
+      );
+      const store = TestBed.inject(LibraryStore);
+      store.query.set('"riot shield"');
+      await render();
+      expect(host.querySelector('.search-matches')?.textContent).toContain('like a riot shield');
+
+      store.query.set('elephant');
+      await render();
+      expect(worker.callsTo('getCatalogueMatches').at(-1)).toEqual([photo.id, 'elephant']);
+      expect(host.querySelector('.search-matches')?.textContent).toContain('an elephant');
+      expect(host.querySelector('.search-matches')?.textContent).not.toContain('riot shield');
+      expect(host.querySelector('video')).toBeNull();
+      host.querySelector<HTMLButtonElement>(`button[aria-label="${playLabel}"]`)!.click();
+      await render();
+      const video = host.querySelector('video')!;
+      Object.defineProperty(video, 'videoWidth', { value: 1920 });
+      video.dispatchEvent(new Event('loadedmetadata'));
+      expect(video.currentTime).toBe(5.84);
+
+      store.query.set('tag:Japan');
+      await render();
+      expect(host.querySelector('.search-matches')).toBeNull();
+    },
+  );
 
   it('shows what the classification catalogue says of one selected file, and of no selection of several', async () => {
     worker.respond('getCatalogueEntry', (): CatalogueEntry => ({

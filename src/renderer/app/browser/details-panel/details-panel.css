@@ -51,6 +51,39 @@ kbd {
   object-fit: contain;
 }
 
+/* The preview, with the star of a favorite in its corner, as on the tiles. */
+.preview-frame {
+  position: relative;
+}
+
+.favorite {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-size: 16px;
+  transition:
+    color 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.favorite.on,
+.favorite:hover {
+  color: var(--favorite);
+}
+
+.favorite:hover {
+  transform: scale(1.08);
+}
+
 .title {
   margin: 0;
   font-size: 14px;

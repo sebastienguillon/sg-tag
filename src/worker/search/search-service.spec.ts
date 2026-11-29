@@ -118,6 +118,23 @@ describe('SearchService', () => {
     expect(search('is:missing')).toEqual([ids['beach']]);
   });
 
+  it('lists favorites, and leaves them out with a minus', () => {
+    library.files.setFavorite([ids['sunset'] ?? 0, ids['clip'] ?? 0], true);
+    expect(search('is:favorite')).toEqual([ids['clip'], ids['sunset']]);
+    expect(search('is:favorites type:image')).toEqual([ids['sunset']]);
+    expect(search('-is:favorite')).toEqual([ids['scan'], ids['beach']]);
+    expect(search('is:favorite is:untagged')).toEqual([ids['sunset']]);
+  });
+
+  it('lists a missing favorite with no tag among the missing files, as a tagged one', () => {
+    library.files.setFavorite([ids['scan'] ?? 0], true);
+    library.files.markMissing(ids['scan'] ?? 0, Date.now());
+    library.files.markMissing(ids['sunset'] ?? 0, Date.now());
+    expect(search('is:favorite')).toEqual([]);
+    expect(search('is:missing')).toEqual([ids['scan']]);
+    expect(search('is:missing is:favorite')).toEqual([ids['scan']]);
+  });
+
   it('lists files that have an identical copy, copies side by side, largest first', () => {
     const beachCopy = library.addFile('backup/beach.jpg', { size: 5_000_000 });
     const clipCopy = library.addFile('backup/clip.mp4', { size: 50_000_000 });

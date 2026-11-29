@@ -55,7 +55,13 @@ Four commitments define SG Tag, and future work must not trade any of them away:
 ## Capabilities and Constraints
 
 - Thumbnail grid with adjustable tile size, sorted by date modified, name or size; each tile shows
-  the file type.
+  the file type, and a star when the file is a favorite.
+- Favorites: a file is starred or not. The star on a tile (shown on hover) or on the details
+  panel's preview, or `F` for the selection, adds files to the favorites or takes them out (`F`
+  takes the star only when every selected file has it). `is:favorite`, or the star in the toolbar,
+  lists them. A favorite is kept like a tagged file: missing from disk until it is back, written to
+  tags exports with or without tags, and counted with the tags a removed library folder loses.
+  Moving a duplicate to the Trash does not give its star to the copy that stays.
 - Details panel (resizable) for the selected file: preview, metadata, location, Open and Show in
   Finder/Explorer; tag editing for one file or a multi-file selection, showing partial tags as
   `n/total`, and under them the tags above them that also find the files ("Also found under").
@@ -86,27 +92,30 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   file has yet; and beside the list, the tag editor of the tag selected. The arrows move through
   the list, Enter goes into the editor and Escape comes back to the list.
 - Search syntax: free text, `"exact phrase"`, `tag:`, `type:`, `ext:`, `size:`, `in:`, `is:`
-  (`untagged`, `tagged`, `missing`, `offline`, `duplicate`), and a leading `-` to exclude.
-- Keyboard: ⌘/Ctrl-F or `/` to search, `T` to tag the selection, ⌘/Ctrl-Shift-T for the tags page
+  (`untagged`, `tagged`, `missing`, `offline`, `duplicate`, `favorite`), and a leading `-` to
+  exclude.
+- Keyboard: ⌘/Ctrl-F or `/` to search, `T` to tag the selection, `F` to star it, ⌘/Ctrl-Shift-T
+  for the tags page
   and ⌘/Ctrl-, for Settings (both from any page, matched on the character typed), and grid
   navigation and selection from the keyboard.
 - Zoom: ⌘/Ctrl with `+` or `=`, `-` and `0` (keypad too, on any keyboard layout), Ctrl + mouse wheel
   on Windows and Linux, or the View menu; 50% to 300%, remembered across launches.
-- Settings: library folders (add, remove, file and tagged counts, offline state), tags (data folder,
+- Settings: library folders (add, remove, file, tagged and favorite counts, offline state), tags (data folder,
   Export tags…, Import tags…, Import from TagStudio… and Import from catalogue…), the
   classification catalogue, and diagnostics (versions of the app, ffmpeg, ffprobe and SQLite).
   One Check for updates covers ffmpeg and ffprobe, which come with the same FFmpeg release: it asks
   ffmpeg.org for its latest release and links to its download page when that is newer. SG Tag
   contacts no website otherwise. A tool not found gets a link to install FFmpeg.
 - Tags export and import: a tags export describes every tag made or edited on purpose, with its
-  aliases and parent tags, whether or not a file has it, and lists every tagged file (missing and
-  offline ones included) with its tags, except those past 1,000 on one file, which it leaves out and
-  counts. It can be made as soon as the library has a tag. Importing it adds the tags it describes,
+  aliases and parent tags, whether or not a file has it, and lists every tagged file and every
+  favorite (missing and offline ones included) with its tags and its star, except tags past 1,000
+  on one file, which it leaves out and counts. It can be made as soon as the library has a tag or
+  a favorite. Importing it adds the tags it describes,
   the aliases and parent tags they lack, and lists what it leaves out and why (an alias another tag
   has, a parent tag that would make a loop, the limits of 100 aliases and 100 parent tags). It
   holds up to 256 MiB (about 670,000 tagged files) and 10,000 library folders (tens at the longest
   paths), and Export tags… refuses a larger one rather than save a file Import tags… would refuse.
-  Importing it only adds tags, finds files by their content even if they were renamed, moved, or
+  Importing it only adds tags and stars, finds files by their content even if they were renamed, moved, or
   their library folder has another path, and shows what it will add before writing anything. Tags
   exports are file version 2: one made by an earlier version of SG Tag (version 1) can no longer be
   imported. A library last opened by such a version (2026.10.0-alpha.3 or earlier) loses its tags
@@ -119,6 +128,7 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   as the one file of their name there. Names a tag cannot have here are rewritten, tags of one name
   with other parent tags become `Name (Parent)`, and the preview lists both, and counts what does
   not come over (colours, icons, categories, the hidden setting, fields, unused built-in tags).
+  Files that have TagStudio's built-in Favorite become favorites, rather than getting a tag.
 - Classification catalogue (experimental): SG Tag reads the catalogue that the
   `media-understanding` skill writes (a CSV file, chosen in Settings and remembered, read again
   when it changes, never written). For one selected file, the details panel shows its category and
@@ -135,7 +145,8 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   a video from the start of a spoken match.
 - Terminology: _library folders_ (the roots the user adds), _data folder_, _tags_, _tags export_,
   _selection_, _details panel_, _tags page_, _missing_ and _offline_ files, _indexing_,
-  _classification catalogue_ (then _catalogue_), _category_, _subcategory_, _format tags_.
+  _favorites_ (starred files; _star_, _starred_), _classification catalogue_ (then _catalogue_),
+  _category_, _subcategory_, _format tags_.
 - Heavy work (indexing, watching, thumbnails, database) runs in a separate indexer process, never
   in the interface.
 - License: MIT, for the app's own code. Installers also ship LGPL components (libvips inside

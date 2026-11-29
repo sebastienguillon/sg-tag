@@ -130,6 +130,8 @@ interface Target {
    * be gone, so that its names no longer stand for one tag, and the file gets what each stands for.
    */
   readonly additions: readonly string[];
+  /** It was not a favorite then, and a file of the tags export it was found for is one. */
+  readonly favorite: boolean;
   /** Found at its place only: its content changed since the export, or could not be compared. */
   readonly changed: boolean;
 }
@@ -139,7 +141,7 @@ interface Plan {
   readonly id: number;
   /** Files of the tags export not found. */
   readonly notFound: number;
-  /** By file id; files that lacked no tag are left out. */
+  /** By file id; files that lacked no tag and no star are left out. */
   readonly targets: ReadonlyMap<number, Target>;
 }
 
@@ -169,6 +171,8 @@ interface Found {
   readonly changed: boolean;
   /** Their names by `tagKey`, first spelling kept. */
   readonly tags: Map<string, string>;
+  /** One of them is a favorite. */
+  favorite: boolean;
 }
 
 /** What a preview says of the files of a tags export, by what they were found as. */
@@ -178,9 +182,9 @@ type Summary = Pick<
 >;
 
 /**
- * Imports a tags export in two steps, adding tags and never removing any: `plan` matches its files
- * against the library and keeps what importing would add; `apply` adds exactly that, to the files
- * still where and what they were then. One tags export is open at a time.
+ * Imports a tags export in two steps, adding tags and stars and never removing any: `plan` matches
+ * its files against the library and keeps what importing would add; `apply` adds exactly that, to
+ * the files still where and what they were then. One tags export is open at a time.
  *
  * A tags export describes tags (its tag lines: aliases and parent tags) and names the tags of each
  * file. What its tag lines describe is added first, as `TagsRepository.applyDefinitions` adds it:
@@ -594,10 +598,10 @@ export class TagImporter {
   }
 
   /**
-   * The tags each file found lacks, and what adding them adds, without the changed files and with
-   * them. `names` are those of the tags export, by `tagKey`: what they stand for is what its tag
-   * lines make them stand for (`named`), or else what the library says, looked up once
-   * (`knownTags`). Each file is compared by tag, so a name or an alias of a tag that the file has
+   * The tags each file found lacks, whether it lacks the star, and what adding them adds, without
+   * the changed files and with them. `names` are those of the tags export, by `tagKey`: what they
+   * stand for is what its tag lines make them stand for (`named`), or else what the library says,
+   * looked up once (`knownTags`). Each file is compared by tag, so a name or an alias of a tag that the file has
    * adds nothing, and a tag that it lacks is counted once, whatever names of it the tags export
    * has. Yields between two tags once a slice of `slicer` is spent: a chunk of files can bring a
    * million tags, and a file found for many files of the tags export the tags of all of them.
@@ -625,8 +629,10 @@ export class TagImporter {
         await slicer.yield();
       }
       const batch = found.slice(start, start + CHUNK_SIZE);
-      const current = tags.idsForFiles(batch.map(({ file }) => file.id));
-      for (const { file, changed, tags: brought } of batch) {
+      const ids = batch.map(({ file }) => file.id);
+      const current = tags.idsForFiles(ids);
+      const favorites = this.options.files.favoritesAmong(ids);
+      for (const { file, changed, tags: brought, favorite: starred } of batch) {
         // The tags it has: a name of one of them adds nothing.
         const had = new Set<NamedTag>(current.get(file.id));
         // The tags it gets: each is counted once, and kept under every name of it.
@@ -648,11 +654,17 @@ export class TagImporter {
             await slicer.yield();
           }
         }
-        if (lacking.length > 0) {
-          targets.set(file.id, { snapshot: snapshotOf(file), additions: lacking, changed });
-          withChanged.file();
+        const favorite = starred && !favorites.has(file.id);
+        if (lacking.length > 0 || favorite) {
+          targets.set(file.id, {
+            snapshot: snapshotOf(file),
+            additions: lacking,
+            favorite,
+            changed,
+          });
+          withChanged.file(lacking.length > 0, favorite);
           if (!changed) {
-            additions.file();
+            additions.file(lacking.length > 0, favorite);
           }
         }
       }
@@ -684,6 +696,7 @@ export class TagImporter {
     let assignments = 0;
     let files = 0;
     let newTags = 0;
+    let favorites = 0;
     this.report({ step: 'importing', done: 0, total: ids.length });
     try {
       for (let start = 0; start < ids.length; start += CHUNK_SIZE) {
@@ -695,6 +708,7 @@ export class TagImporter {
         assignments += added.assignments;
         files += added.files;
         newTags += added.newTags;
+        favorites += added.favorites;
         fileIds.push(...added.alive);
         if (added.alive.length > 0) {
           this.options.onTagged(added.alive);
@@ -703,24 +717,34 @@ export class TagImporter {
         await yieldNow();
       }
     } finally {
-      if (assignments > 0) {
+      if (assignments > 0 || favorites > 0) {
         this.options.onImported(fileIds);
       }
     }
     const skipped = ids.length - fileIds.length;
     log.info(
-      `Imported ${assignments} tags to ${files} files, made ${counts.created} tags and added ` +
+      `Imported ${assignments} tags to ${files} files and ${favorites} favorites, made ` +
+        `${counts.created} tags and added ` +
         `${counts.aliases} aliases and ${counts.links} parent links in ` +
         `${Math.round(performance.now() - started)} ms (${skipped} files and ` +
         `${counts.skipped} aliases or links left out)`,
     );
-    return { assignments, files, newTags, skipped, notFound: plan.notFound, definitions: counts };
+    return {
+      assignments,
+      files,
+      newTags,
+      favorites,
+      skipped,
+      notFound: plan.notFound,
+      definitions: counts,
+    };
   }
 
   /**
    * Adds the planned tags to the files of `ids` still where and what they were at the preview, by
    * what their names stand for now (`namedTags`): a file gets each tag it lacks once, whatever
-   * names of it were planned. Call within a transaction: nothing changes between the lookups and
+   * names of it were planned, and those planned to become favorites are starred, unless they are by
+   * now. Call within a transaction: nothing changes between the lookups and
    * the writes, and the library takes every name that a tags export is read with
    * (`normalizeTagName`), so each file gains exactly the tags it is found to lack, which are those
    * counted. A name of `existingOnly` that no longer names a tag (renamed or deleted since the
@@ -780,7 +804,17 @@ export class TagImporter {
         tags.addToFiles(fileIds, [name]);
       }
     }
-    return { alive, assignments, files: gaining, newTags: tags.count() - before };
+    const plannedFavorites = alive.filter((id) => plan.targets.get(id)?.favorite === true);
+    const starred = files.favoritesAmong(plannedFavorites);
+    const starring = plannedFavorites.filter((id) => !starred.has(id));
+    files.setFavorite(starring, true);
+    return {
+      alive,
+      assignments,
+      files: gaining,
+      newTags: tags.count() - before,
+      favorites: starring.length,
+    };
   }
 
   /**
@@ -846,6 +880,7 @@ export class TagImporter {
 class AdditionsCount {
   private assignments = 0;
   private files = 0;
+  private favorites = 0;
   /** `tagKey` of the tags that the library lacks, each once. */
   private readonly created = new Set<string>();
   /** Tags that the tag lines make, by `tagKey`: counted with them, not here. */
@@ -856,7 +891,12 @@ class AdditionsCount {
   }
 
   get result(): TagImportAdditions {
-    return { assignments: this.assignments, files: this.files, newTags: this.created.size };
+    return {
+      assignments: this.assignments,
+      files: this.files,
+      newTags: this.created.size,
+      favorites: this.favorites,
+    };
   }
 
   /**
@@ -870,9 +910,14 @@ class AdditionsCount {
     }
   }
 
-  /** One more file gets tags, each counted with `tag`. */
-  file(): void {
-    this.files++;
+  /** One more file gets tags (`tagged`), each counted with `tag`, or the star, or both. */
+  file(tagged: boolean, favorite: boolean): void {
+    if (tagged) {
+      this.files++;
+    }
+    if (favorite) {
+      this.favorites++;
+    }
   }
 }
 
@@ -964,9 +1009,15 @@ async function summarize(
       }
       let file = byId.get(target.id);
       if (!file) {
-        file = { file: target, changed: outcome.kind === 'changed', tags: new Map() };
+        file = {
+          file: target,
+          changed: outcome.kind === 'changed',
+          tags: new Map(),
+          favorite: false,
+        };
         byId.set(target.id, file);
       }
+      file.favorite ||= entry.favorite;
       for (const tag of entry.tags) {
         const key = tagKey(tag);
         if (!file.tags.has(key)) {

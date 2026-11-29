@@ -330,6 +330,19 @@ export class DetailsPanel {
     const file = this.file();
     return file ? `thumb://file/${file.id}?v=${file.mtimeMs}` : null;
   });
+  /**
+   * The file on display is a favorite: as the star was last clicked, until the details reload with
+   * the worker's word.
+   */
+  protected readonly favorite = linkedSignal(() => this.file()?.favorite ?? false);
+  /** Why a file missing from disk is kept, as the notice says it after `it is`. */
+  protected readonly keptBecause = computed(() => {
+    const tagged = (this.file()?.tags.length ?? 0) > 0;
+    if (!this.favorite()) {
+      return 'tagged';
+    }
+    return tagged ? 'tagged and a favorite' : 'a favorite';
+  });
 
   constructor() {
     const bump = (): void => {
@@ -396,6 +409,22 @@ export class DetailsPanel {
       }
     } catch (error) {
       log.error('Cannot add tag:', error);
+      this.reportChangeError(selection, error);
+    }
+  }
+
+  /** The star on the preview: adds the file to the favorites, or takes it out. */
+  protected async toggleFavorite(id: number): Promise<void> {
+    const selection = this.store.selection();
+    const favorite = !this.favorite();
+    this.favorite.set(favorite);
+    this.changeError.set(null);
+    try {
+      await this.store.setFavorite([id], favorite);
+    } catch (error) {
+      if (this.store.selection() === selection) {
+        this.favorite.set(!favorite);
+      }
       this.reportChangeError(selection, error);
     }
   }

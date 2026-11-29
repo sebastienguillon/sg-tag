@@ -37,6 +37,59 @@ describe('FilesRepository', () => {
     expect(tags.forFile(original).map((tag) => tag.name)).toEqual(['keep', 'new']);
   });
 
+  it('stars files, and toggles all of them at once', () => {
+    const { files, addFile } = createTestLibrary();
+    const a = addFile('a.jpg');
+    const b = addFile('b.jpg');
+    const starred = (): boolean[] =>
+      files.summaries([a, b], new Set()).map((summary) => summary.favorite);
+
+    expect(starred()).toEqual([false, false]);
+    files.setFavorite([a], true);
+    expect(starred()).toEqual([true, false]);
+    expect(files.details(a, new Set())?.favorite).toBe(true);
+    // One of them is not a favorite: both become favorites.
+    expect(files.toggleFavorite([a, b])).toBe(true);
+    expect(starred()).toEqual([true, true]);
+    // Both are: both lose the star.
+    expect(files.toggleFavorite([a, b])).toBe(false);
+    expect(starred()).toEqual([false, false]);
+    // Files no longer indexed change nothing.
+    expect(files.toggleFavorite([999])).toBe(false);
+    expect(files.toggleFavorite([])).toBe(false);
+    expect(files.favoritesAmong([a, b, 999])).toEqual(new Set());
+    files.setFavorite([b], true);
+    expect(files.favoritesAmong([a, b, 999])).toEqual(new Set([b]));
+  });
+
+  it('gives a missing file found again the star of the row it is merged with', () => {
+    const { files, addFile } = createTestLibrary();
+    const original = addFile('a.jpg');
+    const copy = addFile('copies/a.jpg');
+    files.setFavorite([copy], true);
+    files.markMissing(original, 1);
+
+    files.transaction(() => {
+      files.merge(original, copy);
+    });
+
+    expect(files.details(original, new Set())?.favorite).toBe(true);
+  });
+
+  it('fingerprints favorites first, as tagged files', () => {
+    const { files, tags, addFile } = createTestLibrary();
+    const tagged = addFile('tagged.jpg');
+    const favorite = addFile('favorite.jpg');
+    const other = addFile('other.jpg');
+    const gone = addFile('gone.jpg', { missingSince: 1 });
+    tags.addToFiles([tagged], ['x']);
+    files.setFavorite([favorite, gone], true);
+
+    expect(
+      files.needingFingerprint([tagged, favorite, other, gone]).map((target) => target.id),
+    ).toEqual([tagged, favorite]);
+  });
+
   it('stores what was read from a file only if the file has not changed since', () => {
     const { files, addFile } = createTestLibrary();
     const id = addFile('a.jpg', { size: 10, mtimeMs: 5 });
@@ -163,16 +216,22 @@ describe('FilesRepository', () => {
     expect(ids('ÉTÉ.jpg')).toHaveLength(1);
   });
 
-  it('pages through tagged files by id, missing ones included', () => {
+  it('pages through tagged files and favorites by id, missing ones included', () => {
     const { files, tags, root, addFile } = createTestLibrary();
     const a = addFile('a.jpg');
     addFile('untagged.jpg');
     const c = addFile('trips/c.jpg', { missingSince: 1 });
     const d = addFile('d.jpg');
+    const e = addFile('e.jpg');
+    const f = addFile('f.jpg');
     tags.addToFiles([d, a], ['x']);
     tags.addToFiles([d, c], ['y']);
+    // `e` is a favorite with no tag, `f` a favorite with one.
+    files.setFavorite([e, f], true);
+    tags.addToFiles([f], ['x']);
 
-    const first = files.taggedPage(0, 2);
+    expect(files.exportedCount()).toBe(5);
+    const first = files.exportPage(0, 2);
     expect(first.map((file) => [file.id, file.missing])).toEqual([
       [a, false],
       [c, true],
@@ -188,10 +247,16 @@ describe('FilesRepository', () => {
       fingerprint: null,
       contentHash: null,
       missing: true,
+      favorite: false,
     });
-    // `d` has two tags but comes once.
-    expect(files.taggedPage(c, 2).map((file) => file.id)).toEqual([d]);
-    expect(files.taggedPage(d, 2)).toEqual([]);
+    // `d` has two tags, `f` a tag and the star, but each comes once.
+    const second = files.exportPage(c, 2);
+    expect(second.map((file) => [file.id, file.favorite])).toEqual([
+      [d, false],
+      [e, true],
+    ]);
+    expect(files.exportPage(e, 2).map((file) => [file.id, file.favorite])).toEqual([[f, true]]);
+    expect(files.exportPage(f, 2)).toEqual([]);
   });
 
   it('takes snapshots of the files still indexed', () => {

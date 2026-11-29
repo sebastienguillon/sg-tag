@@ -102,6 +102,17 @@ describe('catalogue text search', () => {
     expect(catalogueRowMatches(interview, '\u0301')).toEqual([]);
   });
 
+  it('filters transcript matches by their current favorite state', () => {
+    const a = library.addFile('a.mp4');
+    const b = library.addFile('b.mp4');
+    service.setCatalogue(catalogue(row('a.mp4', '', [question]), interview), locator);
+    library.files.setFavorite([a], true);
+
+    expect(search('weigh')).toEqual([a, b]);
+    expect(search('is:favorite weigh')).toEqual([a]);
+    expect(search('-is:favorite weigh')).toEqual([b]);
+  });
+
   it('preserves the start and end of a phrase spanning two timed segments', () => {
     const b = library.addFile('b.mp4');
     expect(search('"weigh? that’s"')).toEqual([b]);
