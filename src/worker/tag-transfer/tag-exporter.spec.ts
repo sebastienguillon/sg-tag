@@ -395,6 +395,8 @@ describe('TagExporter', () => {
     expect(read.entries.map((entry) => entry.segments)).toEqual([['kept.jpg']]);
   });
 
+  // Writes and reads back a line of over 3 MB: 3 to 5 s while the other test files run
+  // alongside, past the default timeout when the machine is busy.
   it('writes the tags of a file in a line its import reads whole, up to the tags it takes', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const photo = library.addFile('photo.jpg');
@@ -431,7 +433,7 @@ describe('TagExporter', () => {
     // Past them, tags are left out of the export, which says so: the import has nothing to leave.
     expect(read.entries[1]?.tags).toEqual(past.slice(0, 1_000));
     expect(read.problems).toEqual([]);
-  });
+  }, 30_000);
 
   it('writes every name the library takes as its import reads it back', async () => {
     const photo = library.addFile('photo.jpg');
@@ -692,6 +694,8 @@ describe('TagExporter', () => {
     expect(library.tags.namesForFiles([id])).toEqual(new Map([[id, ['scans 1998']]]));
   });
 
+  // Exports three times, with up to 10,000 library folders: 3 to 6 s while the other test files
+  // run alongside, past the default timeout.
   it('refuses, and writes nothing, an export whose header its import would refuse', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const photo = library.addFile('photo.jpg');
@@ -728,7 +732,7 @@ describe('TagExporter', () => {
     expect((await readBack()).header.roots).toHaveLength(10_000);
     library.roots.insert('/Volumes/more');
     await expect(exporter.export(destination, APP)).rejects.toThrow(TOO_MANY_FOLDERS);
-  });
+  }, 30_000);
 
   it('writes the export in the data folder, then saves it where asked and records it', async () => {
     const photo = library.addFile('photo.jpg');
@@ -916,6 +920,8 @@ describe('TagExporter', () => {
     expect(settings.lastTagExport()).toBeNull();
   });
 
+  // Writes 7 bytes at a time: up to 2 s while the other test files run alongside, and past the
+  // default timeout when the machine is busy.
   it('writes every byte when the disk takes only part of each write', async () => {
     const ids = Array.from({ length: 3 }, (_, index) => library.addFile(`${index}.jpg`));
     library.tags.addToFiles(ids, ['Japan 2024']);
@@ -931,7 +937,7 @@ describe('TagExporter', () => {
       onBytes: () => undefined,
     });
     expect(read.entries.map((entry) => entry.segments)).toEqual([['0.jpg'], ['1.jpg'], ['2.jpg']]);
-  });
+  }, 30_000);
 
   it('deletes the destination when the disk fills up within its last write', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
