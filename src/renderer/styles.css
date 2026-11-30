@@ -1,4 +1,5 @@
 /* Design tokens. Backgrounds match the BrowserWindow colours (no flash on open). */
+/* Text colours meet WCAG AA (4.5:1) on --bg, --surface and --chrome-bg, in both schemes. */
 :root {
   color-scheme: light dark;
 
@@ -9,16 +10,21 @@
   --tile-bg: #e4e4e8;
   --hover: #ebebef;
   --border: #d9d9de;
+  --border-strong: #8a8c95;
   --text: #1b1c1f;
   --text-muted: #63656e;
   --text-faint: #9c9ea6;
-  --accent: #2f6bf0;
+  --accent: #2a64e2;
+  /* Primary buttons: white text on it. */
+  --accent-fill: #2a64e2;
   --accent-text: #ffffff;
-  --focus-ring: #2f6bf0;
-  --focus-halo: rgb(47 107 240 / 22%);
-  --danger: #d33a32;
-  --warning: #c27a00;
+  --accent-soft: rgb(42 100 226 / 10%);
+  --focus-ring: #2a64e2;
+  --focus-halo: rgb(42 100 226 / 22%);
+  --danger: #c5302a;
+  --warning: #9a5c00;
   --warning-bg: #fff4dc;
+  --success: #1d7a3a;
   --chip-bg: #e3eaff;
   --chip-text: #1f3f99;
   --badge-bg: rgb(16 17 20 / 68%);
@@ -46,15 +52,19 @@
     --tile-bg: #25262b;
     --hover: #2a2b31;
     --border: #2f3036;
+    --border-strong: #6c6e77;
     --text: #e8e9ed;
     --text-muted: #a0a2ab;
     --text-faint: #6c6e77;
     --accent: #5b8cff;
+    --accent-fill: #3768e8;
+    --accent-soft: rgb(91 140 255 / 14%);
     --focus-ring: #5b8cff;
     --focus-halo: rgb(91 140 255 / 28%);
     --danger: #ff6b62;
     --warning: #f0b14a;
     --warning-bg: #3a2d12;
+    --success: #4cc38a;
     --chip-bg: #263457;
     --chip-text: #c9d6ff;
     --shadow: 0 10px 32px rgb(0 0 0 / 50%), 0 1px 3px rgb(0 0 0 / 40%);
@@ -126,13 +136,13 @@ a {
 }
 
 .button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
   color: var(--accent-text);
 }
 
 .button.primary:hover:not(:disabled, [aria-disabled='true']) {
-  background: color-mix(in srgb, var(--accent) 88%, black);
+  background: color-mix(in srgb, var(--accent-fill) 88%, black);
 }
 
 .button.danger {

@@ -196,7 +196,7 @@ h3 {
 }
 
 .no-tags {
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: 12px;
 }
 

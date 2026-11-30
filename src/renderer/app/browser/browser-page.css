@@ -31,7 +31,7 @@
 select {
   height: 28px;
   padding: 0 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-s);
   background: var(--field-bg);
   color: var(--text);
@@ -52,7 +52,7 @@ select {
 
 .tile-size input {
   width: 110px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-fill);
 }
 
 .body {
