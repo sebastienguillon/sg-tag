@@ -558,6 +558,27 @@ describe('DetailsPanel', () => {
     expect(trashButton(copy.path)).not.toBeNull();
   });
 
+  it('names the file manager of each system on the button that shows the file in it', async () => {
+    expect(button('Show in Finder')).toBeDefined();
+    for (const [platform, label] of [
+      ['win32', 'Show in Explorer'],
+      ['linux', 'Show in folder'],
+    ] as const) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: WorkerClient, useValue: worker },
+          { provide: DESKTOP, useValue: { ...fakeDesktop, platform } },
+        ],
+      });
+      TestBed.inject(LibraryStore).selection.set(new Set([photo.id]));
+      fixture = TestBed.createComponent(DetailsPanel);
+      host = fixture.nativeElement as HTMLElement;
+      await render();
+      expect(button(label), platform).toBeDefined();
+    }
+  });
+
   it('offers nothing more to do with the selected file once in the Trash', async () => {
     await moveToTrash(button('Move this one to Trash'));
     expect(trashed).toEqual([photo.id]);

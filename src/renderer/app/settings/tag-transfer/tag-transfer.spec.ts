@@ -651,7 +651,7 @@ describe('TagTransfer', () => {
       'Exported on October 12, 2026 from a Mac · 5,214 tagged files · 87 tags',
       '5,093 of 5,214 files found.',
       '4,980 at the same place',
-      '110 renamed or moved since the export, recognised by their content',
+      '110 renamed or moved since the export, recognized by their content',
       '3 identical copies in the export were found as one file here, which gets the tags of each',
       'Also tag the 9 files at the same place that changed since the export, or could not be compared',
       '112 files not found: their tags are not imported.',
@@ -1558,7 +1558,7 @@ describe('TagTransfer', () => {
       ]);
       const shownText = text(shown);
       expect(shownText).toContain(
-        '10 moved since they were classified, recognised by their name, size and date',
+        '10 moved since they were classified, recognized by their name, size and date',
       );
       expect(shownText).toContain('Folder of the catalogue');
       expect(shownText).toContain(
@@ -1698,7 +1698,7 @@ describe('TagTransfer', () => {
       );
       const shownText = text(shown);
       expect(shownText).toContain(
-        '330 moved since TagStudio last saw them, recognised by their name',
+        '330 moved since TagStudio last saw them, recognized by their name',
       );
       expect(shownText).toContain(
         '6 are no longer at their place, and several files have their name',

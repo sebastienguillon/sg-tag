@@ -96,7 +96,7 @@ export class DetailsPanel {
   private readonly revision = signal(0);
   private readonly catalogueRevision = signal(0);
 
-  protected readonly revealLabel = REVEAL_LABELS[this.platform] ?? 'Show in Folder';
+  protected readonly revealLabel = REVEAL_LABELS[this.platform] ?? 'Show in folder';
   protected readonly trashName = TRASH_NAMES[this.platform] ?? 'Trash';
   /** Ties the trash confirmation to its question. */
   protected readonly trashQuestionId = `trash-question-${nextId++}`;

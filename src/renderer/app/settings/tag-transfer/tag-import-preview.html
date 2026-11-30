@@ -114,14 +114,14 @@
       <li>
         @if (studio) {
           {{ plan.found.moved | number }} moved since TagStudio last saw
-          {{ plan.found.moved === 1 ? 'it' : 'them' }}, recognised by
+          {{ plan.found.moved === 1 ? 'it' : 'them' }}, recognized by
           {{ plan.found.moved === 1 ? 'its' : 'their' }} name
         } @else if (cat) {
           {{ plan.found.moved | number }} moved since
-          {{ plan.found.moved === 1 ? 'it was' : 'they were' }} classified, recognised by
+          {{ plan.found.moved === 1 ? 'it was' : 'they were' }} classified, recognized by
           {{ plan.found.moved === 1 ? 'its' : 'their' }} name, size and date
         } @else {
-          {{ plan.found.moved | number }} renamed or moved since the export, recognised by
+          {{ plan.found.moved | number }} renamed or moved since the export, recognized by
           {{ plan.found.moved === 1 ? 'its' : 'their' }} content
         }
         <details>
