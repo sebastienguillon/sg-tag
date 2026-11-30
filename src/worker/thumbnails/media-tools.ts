@@ -23,10 +23,24 @@ export function locateMediaTools(resourcesDir: string | null): MediaTools {
   const dirs = [
     process.env['SG_TAG_FFMPEG_DIR'],
     resourcesDir === null ? undefined : path.join(resourcesDir, 'bin'),
-    ...(process.env['PATH'] ?? '').split(path.delimiter),
+    ...pathDirs(process.env['PATH']),
     ...WELL_KNOWN_DIRS,
   ].filter((dir): dir is string => dir !== undefined && dir !== '');
   return { ffmpeg: find('ffmpeg', dirs), ffprobe: find('ffprobe', dirs) };
+}
+
+/**
+ * The absolute folders of `value`, a PATH, in order. Relative entries are left out: SG Tag never
+ * runs a program found from wherever it was started.
+ */
+export function pathDirs(value: string | undefined): string[] {
+  return (
+    (value ?? '')
+      .split(path.delimiter)
+      // PATH entries may be quoted on Windows.
+      .map((dir) => dir.trim().replace(/^"(.*)"$/, '$1'))
+      .filter((dir) => dir !== '' && path.isAbsolute(dir))
+  );
 }
 
 /** A tool found by `locateMediaTools`, with the version it reports now. */
