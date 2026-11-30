@@ -55,16 +55,32 @@ export function handleProtocols(worker: WorkerHost, rendererRoot: string): void 
   protocol.handle('media', (request) => serveVideo(request, worker));
 }
 
+/**
+ * The file below `root` that an `app://bundle/…` URL names; `null` for another host, or a path
+ * that would escape `root`.
+ */
+export function appFile(url: string, root: string): string | null {
+  const parsed = URL.parse(url);
+  if (parsed?.host.toLowerCase() !== 'bundle') {
+    return null;
+  }
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(parsed.pathname);
+  } catch {
+    return null;
+  }
+  const file = path.join(root, path.normalize(pathname).replace(/^[/\\]+/, ''));
+  return file === root || file.startsWith(root + path.sep) ? file : null;
+}
+
 /** Serves the built Angular app, falling back to `index.html` for client-side routes. */
 async function serveApp(request: Request, root: string): Promise<Response> {
-  const relative = path
-    .normalize(decodeURIComponent(new URL(request.url).pathname))
-    .replace(/^[/\\]+/, '');
-  const file = path.join(root, relative);
-  if (file !== root && !file.startsWith(root + path.sep)) {
+  const file = appFile(request.url, root);
+  if (file === null) {
     return new Response('Forbidden', { status: 403 });
   }
-  const target = relative !== '' && (await isFile(file)) ? file : path.join(root, 'index.html');
+  const target = file !== root && (await isFile(file)) ? file : path.join(root, 'index.html');
   const response = await net.fetch(pathToFileURL(target).toString());
   if (!target.endsWith('.html')) {
     return response;
@@ -80,15 +96,21 @@ const NOT_FOUND = (): Response => new Response(null, { status: 404 });
 /** OS thumbnailers are heavy; a few at a time is plenty. */
 const systemThumbnails = createLimiter(4);
 
-/** The file id in `<scheme>://file/<id>` URLs, or `null`. */
-function fileId(request: Request): number | null {
-  const id = Number(new URL(request.url).pathname.slice(1));
+/**
+ * The file id in `<scheme>://file/<id>` URLs; `null` for another host, or an id that is not one.
+ */
+export function fileId(url: string): number | null {
+  const parsed = URL.parse(url);
+  if (parsed?.host.toLowerCase() !== 'file') {
+    return null;
+  }
+  const id = Number(parsed.pathname.slice(1));
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 /** `thumb://file/<id>?v=<mtime>`: the version only busts the renderer's image cache. */
 async function serveThumbnail(request: Request, worker: WorkerHost): Promise<Response> {
-  const id = fileId(request);
+  const id = fileId(request.url);
   if (id === null) {
     return NOT_FOUND();
   }
@@ -122,7 +144,7 @@ const VIDEO_TYPES: Readonly<Record<string, string>> = {
 
 /** `media://file/<id>?v=<mtime>`: an indexed video, never any other file. */
 async function serveVideo(request: Request, worker: WorkerHost): Promise<Response> {
-  const id = fileId(request);
+  const id = fileId(request.url);
   const file = id === null ? null : await worker.call('videoPath', id).catch(() => null);
   if (file === null) {
     return NOT_FOUND();
