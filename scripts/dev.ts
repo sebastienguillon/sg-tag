@@ -63,10 +63,12 @@ if (!session.signal.aborted) {
 
 function launch(): void {
   console.log('[dev] Starting Electron');
+  // Terminals hosted by Electron apps may export it; Electron would then start as plain Node.
+  const { ELECTRON_RUN_AS_NODE: _runAsNode, ...env } = process.env;
   const child = spawn(electronBinary, ['.'], {
     stdio: 'inherit',
     env: {
-      ...process.env,
+      ...env,
       SG_TAG_DEV_SERVER_URL: DEV_SERVER,
       // Development never touches the library of the installed app.
       SG_TAG_USER_DATA: process.env['SG_TAG_USER_DATA'] ?? '.dev-data',
