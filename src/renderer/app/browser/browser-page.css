@@ -112,6 +112,12 @@ select {
   animation: spin 1.2s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
 .error {
   color: var(--danger);
 }
