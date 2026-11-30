@@ -73,6 +73,10 @@ async function main(): Promise<void> {
   let window = openWindow();
 
   app.on('second-instance', () => {
+    // On macOS the app stays open once its last window is closed.
+    if (window.isDestroyed()) {
+      window = openWindow();
+    }
     if (window.isMinimized()) {
       window.restore();
     }
