@@ -58,18 +58,26 @@ describe('SettingsRepository', () => {
     }
   });
 
-  it('remembers the classification catalogue chosen until it is forgotten', () => {
+  it('remembers the classification catalog chosen until it is forgotten', () => {
     const { db } = createTestLibrary();
     const settings = new SettingsRepository(db);
-    expect(settings.catalogueFile()).toBeNull();
+    expect(settings.catalogFile()).toBeNull();
 
-    settings.recordCatalogueFile('/Users/seb/media_catalog.csv');
-    expect(settings.catalogueFile()).toBe('/Users/seb/media_catalog.csv');
+    settings.recordCatalogFile('/Users/seb/media_catalog.csv');
+    expect(settings.catalogFile()).toBe('/Users/seb/media_catalog.csv');
     expect(settings.get()).toEqual(DEFAULT_SETTINGS);
     settings.update({ catalogueFile: '/elsewhere.csv' } as Partial<Settings>);
-    expect(new SettingsRepository(db).catalogueFile()).toBe('/Users/seb/media_catalog.csv');
+    expect(new SettingsRepository(db).catalogFile()).toBe('/Users/seb/media_catalog.csv');
 
-    settings.recordCatalogueFile(null);
-    expect(settings.catalogueFile()).toBeNull();
+    settings.recordCatalogFile(null);
+    expect(settings.catalogFile()).toBeNull();
+  });
+
+  it('reads the classification catalog chosen in a library saved by an earlier version', () => {
+    const { db } = createTestLibrary();
+    db.prepare("INSERT INTO settings (key, value) VALUES ('catalogueFile', ?)").run(
+      JSON.stringify('/Users/seb/media_catalog.csv'),
+    );
+    expect(new SettingsRepository(db).catalogFile()).toBe('/Users/seb/media_catalog.csv');
   });
 });

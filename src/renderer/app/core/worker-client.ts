@@ -15,7 +15,7 @@ const EVENT_NAMES = Object.keys({
   tagsChanged: true,
   tagDefinitionsChanged: true,
   rootsChanged: true,
-  catalogueChanged: true,
+  catalogChanged: true,
 } satisfies Record<keyof LibraryEvents, true>) as (keyof LibraryEvents)[];
 
 /**

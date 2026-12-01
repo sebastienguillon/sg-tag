@@ -1,5 +1,5 @@
 import { createLogger } from '@shared/log';
-import type { CatalogueEntry, CatalogueStatus, CatalogueSuggestion } from '@shared/model';
+import type { CatalogEntry, CatalogStatus, CatalogSuggestion } from '@shared/model';
 import { errorMessage } from '@shared/rpc';
 import { stat } from 'node:fs/promises';
 import type { FilesRepository } from '../library/files-repository';
@@ -7,44 +7,44 @@ import { caseInsensitive } from '../library/paths';
 import type { RootsRepository } from '../library/roots-repository';
 import type { SettingsRepository } from '../library/settings-repository';
 import type { TagDefinition, TagsRepository } from '../library/tags-repository';
-import type { Catalogue, CatalogueRow } from './catalogue-file';
-import { CatalogueError, companionStamp, readCatalogue, sameCompanions } from './catalogue-file';
-import { CatalogueLocator } from './catalogue-locator';
+import type { Catalog, CatalogRow } from './catalog-file';
+import { CatalogError, companionStamp, readCatalog, sameCompanions } from './catalog-file';
+import { CatalogLocator } from './catalog-locator';
 
-const log = createLogger('catalogue');
+const log = createLogger('catalog');
 
-/** Least time between two checks of the catalogue on disk for a change: selections come fast. */
+/** Least time between two checks of the catalog on disk for a change: selections come fast. */
 const CHECK_INTERVAL_MS = 1_000;
 
 const CANNOT_READ = 'Cannot read this file.';
 const GONE =
-  'Cannot read the catalogue: it was moved or deleted, or its drive is not connected. ' +
+  'Cannot read the catalog: it was moved or deleted, or its drive is not connected. ' +
   'Choose it again, or another one.';
 
-/** What a catalogue is used through: its rows, and the rows of each place. */
+/** What a catalog is used through: its rows, and the rows of each place. */
 interface Loaded {
-  readonly catalogue: Catalogue;
-  /** By the key of a path (`CatalogueLocator.keyOf`), the first row listing it. */
-  readonly byPath: ReadonlyMap<string, CatalogueRow>;
+  readonly catalog: Catalog;
+  /** By the key of a path (`CatalogLocator.keyOf`), the first row listing it. */
+  readonly byPath: ReadonlyMap<string, CatalogRow>;
   /** By name key and size, the rows that give a size and a date: those that may have moved. */
-  readonly byNameAndSize: ReadonlyMap<string, readonly CatalogueRow[]>;
+  readonly byNameAndSize: ReadonlyMap<string, readonly CatalogRow[]>;
 }
 
-/** A row of the catalogue, and how its file was found. */
+/** A row of the catalog, and how its file was found. */
 export interface LocatedRow {
-  readonly row: CatalogueRow;
-  readonly found: CatalogueEntry['found'];
+  readonly row: CatalogRow;
+  readonly found: CatalogEntry['found'];
 }
 
-export interface CatalogueServiceOptions {
+export interface CatalogServiceOptions {
   readonly files: FilesRepository;
   readonly roots: RootsRepository;
   readonly tags: TagsRepository;
   readonly settings: SettingsRepository;
-  /** A catalogue was chosen, forgotten or read again, or can no longer be read. */
+  /** A catalog was chosen, forgotten or read again, or can no longer be read. */
   readonly onChanged: () => void;
-  /** Replace derived search content synchronously before announcing the new catalogue. */
-  readonly onContentChanged?: (catalogue: Catalogue | null) => void;
+  /** Replace derived search content synchronously before announcing the new catalog. */
+  readonly onContentChanged?: (catalog: Catalog | null) => void;
   /** Whether names that differ only in case name one file (macOS, Windows); tests set it. */
   readonly caseInsensitive?: boolean;
   /** `process.platform` by default; tests pass another to read paths as it writes them. */
@@ -54,39 +54,39 @@ export interface CatalogueServiceOptions {
 }
 
 /**
- * The classification catalogue chosen in Settings: remembered in the library, read into memory
+ * The classification catalog chosen in Settings: remembered in the library, read into memory
  * when chosen and when the indexer starts, and read again when its size or modification time
- * changed, checked when it is asked for at most once a `CHECK_INTERVAL_MS`. A catalogue that can no
+ * changed, checked when it is asked for at most once a `CHECK_INTERVAL_MS`. A catalog that can no
  * longer be read stays chosen, saying why, until it can again or another is chosen.
  */
-export class CatalogueService {
-  private readonly options: CatalogueServiceOptions;
+export class CatalogService {
+  private readonly options: CatalogServiceOptions;
   private readonly caseInsensitive: boolean;
   private readonly platform: string;
   private chosen: string | null;
   private loaded: Loaded | null = null;
   private error: string | null = null;
-  /** Reading or checking the chosen catalogue. */
+  /** Reading or checking the chosen catalog. */
   private reading: Promise<void> | null = null;
   private lastCheck = Number.NEGATIVE_INFINITY;
-  /** Changes with every choice: a read of a catalogue chosen before is then dropped. */
+  /** Changes with every choice: a read of a catalog chosen before is then dropped. */
   private generation = 0;
   private choice = 0;
   private stopped = false;
 
-  constructor(options: CatalogueServiceOptions) {
+  constructor(options: CatalogServiceOptions) {
     this.options = options;
     this.caseInsensitive = options.caseInsensitive ?? caseInsensitive;
     this.platform = options.platform ?? process.platform;
-    this.chosen = options.settings.catalogueFile();
+    this.chosen = options.settings.catalogFile();
   }
 
-  /** Reads the catalogue chosen before, if any. */
+  /** Reads the catalog chosen before, if any. */
   async start(): Promise<void> {
     await this.refresh(true);
   }
 
-  /** Prevent in-flight catalogue reads from using library repositories after shutdown. */
+  /** Prevent in-flight catalog reads from using library repositories after shutdown. */
   stop(): void {
     this.stopped = true;
     this.choice++;
@@ -94,31 +94,31 @@ export class CatalogueService {
   }
 
   /**
-   * Reads the catalogue at `filePath` and uses it from then on. Throws, saying why, when it cannot
-   * be used: the catalogue chosen before stays.
+   * Reads the catalog at `filePath` and uses it from then on. Throws, saying why, when it cannot
+   * be used: the catalog chosen before stays.
    */
-  async choose(filePath: string): Promise<CatalogueStatus> {
+  async choose(filePath: string): Promise<CatalogStatus> {
     const choice = ++this.choice;
-    const catalogue = await readCatalogue(filePath, { platform: this.platform });
+    const catalog = await readCatalog(filePath, { platform: this.platform });
     if (choice !== this.choice || this.stopped) {
-      throw new CatalogueError('The catalogue selection was superseded.');
+      throw new CatalogError('The catalog selection was superseded.');
     }
-    const indexed = this.index(catalogue);
-    this.remember(catalogue);
+    const indexed = this.index(catalog);
+    this.remember(catalog);
     this.generation++;
     this.chosen = filePath;
     this.loaded = indexed;
     this.error = null;
     this.lastCheck = performance.now();
     log.info(
-      `Chose a catalogue of ${String(catalogue.rows.length)} rows ` +
-        `(${String(catalogue.invalid)} not read)`,
+      `Chose a catalog of ${String(catalog.rows.length)} rows ` +
+        `(${String(catalog.invalid)} not read)`,
     );
     this.options.onChanged();
-    return this.describe() as CatalogueStatus;
+    return this.describe() as CatalogStatus;
   }
 
-  /** Stops using the catalogue. */
+  /** Stops using the catalog. */
   forget(): void {
     this.choice++;
     if (this.chosen === null || this.stopped) {
@@ -133,29 +133,29 @@ export class CatalogueService {
   }
 
   /** Publish the choice after both the setting and derived index have accepted it. */
-  private remember(catalogue: Catalogue | null): void {
-    this.options.settings.recordCatalogueFile(catalogue?.path ?? null);
+  private remember(catalog: Catalog | null): void {
+    this.options.settings.recordCatalogFile(catalog?.path ?? null);
     try {
-      this.options.onContentChanged?.(catalogue);
+      this.options.onContentChanged?.(catalog);
     } catch (error) {
-      this.options.settings.recordCatalogueFile(this.chosen);
+      this.options.settings.recordCatalogFile(this.chosen);
       throw error;
     }
   }
 
-  async status(): Promise<CatalogueStatus | null> {
+  async status(): Promise<CatalogStatus | null> {
     await this.refresh();
     return this.describe();
   }
 
-  /** The catalogue as it is on disk now, read again first if it changed; `null` when none is. */
-  async current(): Promise<Catalogue | null> {
+  /** The catalog as it is on disk now, read again first if it changed; `null` when none is. */
+  async current(): Promise<Catalog | null> {
     await this.refresh();
-    return this.loaded?.catalogue ?? null;
+    return this.loaded?.catalog ?? null;
   }
 
-  /** What the catalogue says of file `id`; `null` when none is chosen or it does not list it. */
-  async entryFor(id: number): Promise<CatalogueEntry | null> {
+  /** What the catalog says of file `id`; `null` when none is chosen or it does not list it. */
+  async entryFor(id: number): Promise<CatalogEntry | null> {
     const located = await this.rowFor(id);
     if (located === null) {
       return null;
@@ -165,7 +165,7 @@ export class CatalogueService {
     const names = [row.subcategory, ...row.formats];
     const has = new Set(tags.idsForFiles([id]).get(id));
     const resolved = tags.resolve(names);
-    const suggestions = names.map((name, index): CatalogueSuggestion => ({
+    const suggestions = names.map((name, index): CatalogSuggestion => ({
       name,
       kind: index === 0 ? 'subject' : 'format',
       added: has.has(resolved[index]?.id ?? 0),
@@ -187,8 +187,8 @@ export class CatalogueService {
   }
 
   /**
-   * The row of file `id`, as the import finds files (`CatalogueLocator`): the row at its path, else
-   * a row with its name and size that the locator takes to be this file. `null` when no catalogue
+   * The row of file `id`, as the import finds files (`CatalogLocator`): the row at its path, else
+   * a row with its name and size that the locator takes to be this file. `null` when no catalog
    * is chosen or none is.
    */
   async rowFor(id: number): Promise<LocatedRow | null> {
@@ -196,8 +196,8 @@ export class CatalogueService {
     return this.currentRowFor(id, this.locator());
   }
 
-  /** Resolve against the already loaded catalogue and current snapshot of library roots. */
-  currentRowFor(id: number, locator: CatalogueLocator): LocatedRow | null {
+  /** Resolve against the already loaded catalog and current snapshot of library roots. */
+  currentRowFor(id: number, locator: CatalogLocator): LocatedRow | null {
     const { loaded } = this;
     const { files } = this.options;
     const [file] = files.snapshots([id]);
@@ -223,8 +223,8 @@ export class CatalogueService {
   }
 
   /** A locator on the library folders as they are now. */
-  locator(): CatalogueLocator {
-    return new CatalogueLocator({
+  locator(): CatalogLocator {
+    return new CatalogLocator({
       files: this.options.files,
       roots: this.options.roots.list(),
       caseInsensitive: this.caseInsensitive,
@@ -232,22 +232,22 @@ export class CatalogueService {
     });
   }
 
-  private describe(): CatalogueStatus | null {
+  private describe(): CatalogStatus | null {
     if (this.chosen === null) {
       return null;
     }
-    const catalogue = this.loaded?.catalogue;
+    const catalog = this.loaded?.catalog;
     return {
       path: this.chosen,
-      rows: catalogue?.rows.length ?? 0,
-      invalid: catalogue?.invalid ?? 0,
-      problems: catalogue?.problems ?? [],
+      rows: catalog?.rows.length ?? 0,
+      invalid: catalog?.invalid ?? 0,
+      problems: catalog?.problems ?? [],
       error: this.error,
     };
   }
 
   /**
-   * Reads the chosen catalogue again if it changed on disk since it was read, unless it was
+   * Reads the chosen catalog again if it changed on disk since it was read, unless it was
    * checked less than `CHECK_INTERVAL_MS` ago (`force` checks it all the same). Resolves once done:
    * a check under way is waited for.
    */
@@ -279,7 +279,7 @@ export class CatalogueService {
       this.drop(GONE);
       return;
     }
-    const known = this.loaded?.catalogue;
+    const known = this.loaded?.catalog;
     try {
       if (
         known?.size === info.size &&
@@ -289,25 +289,25 @@ export class CatalogueService {
       ) {
         return;
       }
-      const catalogue = await readCatalogue(filePath, { platform: this.platform });
+      const catalog = await readCatalog(filePath, { platform: this.platform });
       if (generation !== this.generation) {
         return;
       }
-      const indexed = this.index(catalogue);
-      this.options.onContentChanged?.(catalogue);
+      const indexed = this.index(catalog);
+      this.options.onContentChanged?.(catalog);
       this.loaded = indexed;
       this.error = null;
-      log.info(`Read the catalogue again: ${String(catalogue.rows.length)} rows`);
+      log.info(`Read the catalog again: ${String(catalog.rows.length)} rows`);
       this.options.onChanged();
     } catch (error) {
       if (generation === this.generation) {
-        log.warn('Cannot read the catalogue:', errorMessage(error));
-        this.drop(error instanceof CatalogueError ? error.message : CANNOT_READ);
+        log.warn('Cannot read the catalog:', errorMessage(error));
+        this.drop(error instanceof CatalogError ? error.message : CANNOT_READ);
       }
     }
   }
 
-  /** The catalogue chosen can no longer be read, for `reason`: it stays chosen, unused. */
+  /** The catalog chosen can no longer be read, for `reason`: it stays chosen, unused. */
   private drop(reason: string): void {
     if (this.loaded === null && this.error === reason) {
       return;
@@ -318,11 +318,11 @@ export class CatalogueService {
     this.options.onChanged();
   }
 
-  private index(catalogue: Catalogue): Loaded {
+  private index(catalog: Catalog): Loaded {
     const locator = this.locator();
-    const byPath = new Map<string, CatalogueRow>();
-    const byNameAndSize = new Map<string, CatalogueRow[]>();
-    for (const row of catalogue.rows) {
+    const byPath = new Map<string, CatalogRow>();
+    const byNameAndSize = new Map<string, CatalogRow[]>();
+    for (const row of catalog.rows) {
       const key = locator.keyOf(row.segments);
       if (!byPath.has(key)) {
         byPath.set(key, row);
@@ -337,7 +337,7 @@ export class CatalogueService {
         }
       }
     }
-    return { catalogue, byPath, byNameAndSize };
+    return { catalog, byPath, byNameAndSize };
   }
 }
 
@@ -349,7 +349,7 @@ function nameAndSizeKey(name: string, size: number): string {
  * What tagging a file with the subcategory of `row` defines: the category, and the subcategory
  * below it.
  */
-export function subjectDefinitions(row: CatalogueRow): TagDefinition[] {
+export function subjectDefinitions(row: CatalogRow): TagDefinition[] {
   return [
     { name: row.category, aliases: [], parents: [] },
     { name: row.subcategory, aliases: [], parents: [row.category] },

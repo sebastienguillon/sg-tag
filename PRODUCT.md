@@ -32,7 +32,7 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   data folder is a tags export, to the place the user chooses in a save dialog.
 - **Speed.** Search filters on every keystroke, and stays instant on large libraries.
 - **Folders as they are.** No importing of media and no managed library: SG Tag indexes existing
-  folders in place, watches them, and adapts to the file system rather than reorganising it. A file
+  folders in place, watches them, and adapts to the file system rather than reorganizing it. A file
   renamed or moved outside the app, within or between library folders, stays the same file (same
   tags and thumbnail); tagged files that disappear are kept as missing; folders on disconnected
   drives stay browsable as offline.
@@ -101,8 +101,8 @@ Four commitments define SG Tag, and future work must not trade any of them away:
 - Zoom: ⌘/Ctrl with `+` or `=`, `-` and `0` (keypad too, on any keyboard layout), Ctrl + mouse wheel
   on Windows and Linux, or the View menu; 50% to 300%, remembered across launches.
 - Settings: library folders (add, remove, file, tagged and favorite counts, offline state), tags (data folder,
-  Export tags…, Import tags…, Import from TagStudio… and Import from catalogue…), the
-  classification catalogue, and diagnostics (versions of the app, ffmpeg, ffprobe and SQLite).
+  Export tags…, Import tags…, Import from TagStudio… and Import from catalog…), the
+  classification catalog, and diagnostics (versions of the app, ffmpeg, ffprobe and SQLite).
   One Check for updates covers ffmpeg and ffprobe, which come with the same FFmpeg release: it asks
   ffmpeg.org for its latest release and links to its download page when that is newer. SG Tag
   contacts no website otherwise. A tool not found gets a link to install FFmpeg.
@@ -127,25 +127,25 @@ Four commitments define SG Tag, and future work must not trade any of them away:
   found by their place below the library's folder, or, as TagStudio's "Fix Unlinked Entries" does,
   as the one file of their name there. Names a tag cannot have here are rewritten, tags of one name
   with other parent tags become `Name (Parent)`, and the preview lists both, and counts what does
-  not come over (colours, icons, categories, the hidden setting, fields, unused built-in tags).
+  not come over (colors, icons, categories, the hidden setting, fields, unused built-in tags).
   Files that have TagStudio's built-in Favorite become favorites, rather than getting a tag.
-- Classification catalogue (experimental): SG Tag reads the catalogue that the
+- Classification catalog (experimental): SG Tag reads the catalog that the
   `media-understanding` skill writes (a CSV file, chosen in Settings and remembered, read again
   when it changes, never written). For one selected file, the details panel shows its category and
   subcategory, confidence, topic, visible content and review notes, and suggests its tags: the
   subcategory, below its category as a parent tag, and its format tags, each added on its own or
-  all at once. A file is the one at the catalogue's path, or, after a move, the one file in the
+  all at once. A file is the one at the catalog's path, or, after a move, the one file in the
   library folders with its name, size and date; one that changed since it was classified says so.
-  Import from catalogue… gives every file it lists its subcategory, with the same preview and the
+  Import from catalog… gives every file it lists its subcategory, with the same preview and the
   same only-adds guarantee as a tags export. It leaves out rows of low confidence, rows flagged for
   further review and the category "Needs context or audio review" unless asked, and gives a format
   tag only when a tag (or an alias) already has its name: it never makes one, and its preview
   lists the most frequent left out. Library text searches include descriptions and timestamped
-  transcripts from the chosen catalogue. The details panel shows matching passages and can play
+  transcripts from the chosen catalog. The details panel shows matching passages and can play
   a video from the start of a spoken match.
 - Terminology: _library folders_ (the roots the user adds), _data folder_, _tags_, _tags export_,
   _selection_, _details panel_, _tags page_, _missing_ and _offline_ files, _indexing_,
-  _favorites_ (starred files; _star_, _starred_), _classification catalogue_ (then _catalogue_),
+  _favorites_ (starred files; _star_, _starred_), _classification catalog_ (then _catalog_),
   _category_, _subcategory_, _format tags_.
 - Heavy work (indexing, watching, thumbnails, database) runs in a separate indexer process, never
   in the interface.
@@ -157,12 +157,12 @@ Four commitments define SG Tag, and future work must not trade any of them away:
 
 - Name: **SG Tag**. Tagline: "Tag and retrieve local images and videos, fast."
 - App icon: a 3 × 3 grid of thumbnails on an olive-black ground (`#131510`). Tagged ones are
-  shaped like tags, coloured from yellow to teal along the diagonal (`#f4ce23`, `#a8c70b`,
-  `#48c063`, `#0da995`, built in OKLCH around the author's own colour `#a8c70b`); the untagged
+  shaped like tags, colored from yellow to teal along the diagonal (`#f4ce23`, `#a8c70b`,
+  `#48c063`, `#0da995`, built in OKLCH around the author's own color `#a8c70b`); the untagged
   diagonal between them stays dark (`#2d2f27`). `scripts/build-icons.ts` draws it and writes the
   installer icons (`pnpm icons`).
 - Wordmark: "SG Tag" in Schibsted Grotesk Bold, outlined. Lockups for dark and light backgrounds and
-  a one-colour mark are in `docs/brand/`.
+  a one-color mark are in `docs/brand/`.
 
 ## Evidence on Hand
 

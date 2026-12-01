@@ -789,13 +789,13 @@ describe('Library', () => {
     expect(await found('tag:Trips')).toEqual([]);
   });
 
-  it('tags a file as its classification catalogue says, the subcategory below the category', async () => {
+  it('tags a file as its classification catalog says, the subcategory below the category', async () => {
     await addTaggedFolders();
     const { handlers, hostHandlers } = library;
     const [a, b] = (await allFiles()) as [number, number, number];
-    const catalogue = file('catalogue.csv');
+    const catalog = file('catalog.csv');
     await writeFile(
-      catalogue,
+      catalog,
       [
         'Source path,Suggested category,Subcategory,Format and secondary tags,Visible content',
         `"${file('Pictures', 'a.jpg')}",Animals,Wildlife,phone video;selfie,A fawn in a meadow.`,
@@ -803,22 +803,22 @@ describe('Library', () => {
     );
     const sent = listen();
 
-    expect(await hostHandlers.openCatalogue(catalogue)).toMatchObject({ rows: 1, error: null });
-    expect(await handlers.getCatalogue()).toMatchObject({ path: catalogue, rows: 1 });
-    expect(sent()).toEqual(['catalogueChanged']);
+    expect(await hostHandlers.openCatalog(catalog)).toMatchObject({ rows: 1, error: null });
+    expect(await handlers.getCatalog()).toMatchObject({ path: catalog, rows: 1 });
+    expect(sent()).toEqual(['catalogChanged']);
     expect(await found('meadow')).toEqual(['a.jpg']);
-    expect(await handlers.getCatalogueMatches(a, 'meadow')).toEqual([
+    expect(await handlers.getCatalogMatches(a, 'meadow')).toEqual([
       { kind: 'description', text: 'A fawn in a meadow.' },
     ]);
-    expect(await handlers.getCatalogueEntry(b)).toBeNull();
-    expect((await handlers.getCatalogueEntry(a))?.suggestions).toEqual([
+    expect(await handlers.getCatalogEntry(b)).toBeNull();
+    expect((await handlers.getCatalogEntry(a))?.suggestions).toEqual([
       { name: 'Wildlife', kind: 'subject', added: false },
       { name: 'phone video', kind: 'format', added: false },
       { name: 'selfie', kind: 'format', added: false },
     ]);
 
     // Only the tags it suggests for the file.
-    const outcomes = await handlers.addCatalogueTags(a, ['Wildlife', 'selfie', 'Elsewhere']);
+    const outcomes = await handlers.addCatalogTags(a, ['Wildlife', 'selfie', 'Elsewhere']);
     expect(outcomes.map((outcome) => [outcome.name, outcome.status])).toEqual([
       ['Wildlife', 'added'],
       ['selfie', 'added'],
@@ -826,26 +826,26 @@ describe('Library', () => {
     expect(sent()).toEqual(DEFINITIONS_CHANGED);
     expect(await found('tag:Animals')).toEqual(['a.jpg']);
     expect((await tagsByFile())['a.jpg']).toEqual(['selfie', 't', 'Wildlife']);
-    expect((await handlers.getCatalogueEntry(a))?.suggestions.map((each) => each.added)).toEqual([
+    expect((await handlers.getCatalogEntry(a))?.suggestions.map((each) => each.added)).toEqual([
       true,
       false,
       true,
     ]);
 
     // The category is already above it: the definition of no tag changes.
-    expect(await handlers.addCatalogueTags(a, ['Wildlife', 'phone video'])).toMatchObject([
+    expect(await handlers.addCatalogTags(a, ['Wildlife', 'phone video'])).toMatchObject([
       { name: 'Wildlife', status: 'present' },
       { name: 'phone video', status: 'added' },
     ]);
     expect(sent()).toEqual(['tagsChanged']);
 
-    await handlers.forgetCatalogue();
-    expect(sent()).toEqual(['catalogueChanged']);
-    expect(await handlers.getCatalogue()).toBeNull();
+    await handlers.forgetCatalog();
+    expect(sent()).toEqual(['catalogChanged']);
+    expect(await handlers.getCatalog()).toBeNull();
     expect(await found('meadow')).toEqual([]);
-    expect(await handlers.getCatalogueMatches(a, 'meadow')).toEqual([]);
-    expect(await handlers.getCatalogueEntry(a)).toBeNull();
-    expect(await handlers.addCatalogueTags(a, ['Wildlife'])).toEqual([]);
+    expect(await handlers.getCatalogMatches(a, 'meadow')).toEqual([]);
+    expect(await handlers.getCatalogEntry(a)).toBeNull();
+    expect(await handlers.addCatalogTags(a, ['Wildlife'])).toEqual([]);
     expect(sent()).toEqual([]);
   });
 

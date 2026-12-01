@@ -5,16 +5,16 @@ import type { RootRecord } from '../library/roots-repository';
 import type { Outcome } from '../tag-transfer/tag-matcher';
 import { MTIME_TOLERANCE_MS } from '../tag-transfer/tag-matcher';
 
-/** A file as a row of a classification catalogue places it. */
-export interface CataloguePlace {
+/** A file as a row of a classification catalog places it. */
+export interface CatalogPlace {
   /** Its absolute path, in segments. */
   readonly segments: readonly string[];
-  /** `null` when the catalogue does not say. */
+  /** `null` when the catalog does not say. */
   readonly size: number | null;
   readonly mtimeMs: number | null;
 }
 
-export interface CatalogueLocatorOptions {
+export interface CatalogLocatorOptions {
   readonly files: FilesRepository;
   /** The library folders. */
   readonly roots: readonly RootRecord[];
@@ -31,7 +31,7 @@ interface Root {
 }
 
 /**
- * Finds the files that the rows of a classification catalogue name, from the index alone: no file
+ * Finds the files that the rows of a classification catalog name, from the index alone: no file
  * is read. A row is the file:
  *
  * 1. at its path, present or missing from disk, when its size and date agree, or when the row
@@ -45,11 +45,11 @@ interface Root {
  *
  * Names are compared as this computer compares them.
  */
-export class CatalogueLocator {
-  private readonly options: CatalogueLocatorOptions;
+export class CatalogLocator {
+  private readonly options: CatalogLocatorOptions;
   private readonly roots: readonly Root[];
 
-  constructor(options: CatalogueLocatorOptions) {
+  constructor(options: CatalogLocatorOptions) {
     this.options = options;
     this.roots = options.roots.map((record) => ({
       record,
@@ -57,7 +57,7 @@ export class CatalogueLocator {
     }));
   }
 
-  locate(place: CataloguePlace): Outcome {
+  locate(place: CatalogPlace): Outcome {
     const name = place.segments.at(-1) ?? '';
     if (formatOf(extensionOf(name)) === undefined) {
       return { kind: 'notFound', reason: 'notMedia' };
@@ -106,7 +106,7 @@ export class CatalogueLocator {
    * Of several, which only a computer that tells case apart can have, the one with its very name,
    * then on disk, then the first indexed.
    */
-  private atPath(place: CataloguePlace): ImportCandidate | 'outside' | null {
+  private atPath(place: CatalogPlace): ImportCandidate | 'outside' | null {
     const folded = place.segments.map((segment) => this.fold(segment));
     let holder: Root | null = null;
     for (const root of this.roots) {
@@ -140,9 +140,9 @@ export class CatalogueLocator {
 
   /**
    * The files on disk, in every library folder, with the name, size and date of `place`, each
-   * once; none when the catalogue does not give its size and date.
+   * once; none when the catalog does not give its size and date.
    */
-  private byName(place: CataloguePlace): ImportCandidate[] {
+  private byName(place: CatalogPlace): ImportCandidate[] {
     const { size, mtimeMs } = place;
     if (size === null || mtimeMs === null) {
       return [];
@@ -175,8 +175,8 @@ export class CatalogueLocator {
   }
 }
 
-/** The file has the size and date of `place`, as far as the catalogue gives them. */
-function agrees(file: ImportCandidate, place: CataloguePlace): boolean {
+/** The file has the size and date of `place`, as far as the catalog gives them. */
+function agrees(file: ImportCandidate, place: CatalogPlace): boolean {
   return (
     (place.size === null || file.size === place.size) &&
     (place.mtimeMs === null || Math.abs(file.mtimeMs - place.mtimeMs) <= MTIME_TOLERANCE_MS)

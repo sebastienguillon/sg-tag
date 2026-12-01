@@ -11,8 +11,8 @@ export interface CompiledQuery {
 
 export interface QueryContext {
   readonly offlineRootIds: readonly number[];
-  /** Files matched by the description or transcript of the selected catalogue. */
-  readonly catalogueFiles?: (text: string) => readonly number[];
+  /** Files matched by the description or transcript of the selected catalog. */
+  readonly catalogFiles?: (text: string) => readonly number[];
 }
 
 const ORDER: Readonly<Record<SortOrder['field'], readonly string[]>> = {
@@ -64,7 +64,7 @@ const TAGGED_EXACTLY = carries(TAGS_NAMED);
 /** Free text: the file carries a tag whose name or alias contains the text, or a tag below one. */
 const TAGGED_LIKE = carries(withTagsBelow(TAGS_NAMED_LIKE));
 
-/** Turns parsed clauses into one parameterised `SELECT f.id …` in display order. */
+/** Turns parsed clauses into one parameterized `SELECT f.id …` in display order. */
 export function compileQuery(
   clauses: readonly Clause[],
   sort: SortOrder,
@@ -97,9 +97,9 @@ export function compileQuery(
             scan = true;
           }
         }
-        if (context.catalogueFiles) {
+        if (context.catalogFiles) {
           conditions.push('f.id IN (SELECT value FROM json_each(?))');
-          values.push(JSON.stringify(context.catalogueFiles(clause.value)));
+          values.push(JSON.stringify(context.catalogFiles(clause.value)));
         }
         add(
           `(${conditions.join(' OR ')} OR ${TAGGED_LIKE})`,

@@ -23,7 +23,7 @@ video {
   width: 48px;
   height: 48px;
   margin: auto;
-  /* The triangle's visual centre sits right of its box. */
+  /* The triangle's visual center sits right of its box. */
   padding: 0 0 0 3px;
   border: 0;
   border-radius: 50%;

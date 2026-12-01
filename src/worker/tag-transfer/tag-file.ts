@@ -51,7 +51,7 @@ const NFC_GROWTH = 3;
 /** Longest `rel` read, 98,301 units: `rel` is the NFC of the end of a path. */
 export const MAX_REL_LENGTH = NFC_GROWTH * MAX_PATH_LENGTH;
 /**
- * Longest segment of `rel` read, 765 units: the NFC of a name. Normalising one takes well under a
+ * Longest segment of `rel` read, 765 units: the NFC of a name. Normalizing one takes well under a
  * millisecond, whatever it holds.
  */
 export const MAX_SEGMENT_LENGTH = NFC_GROWTH * MAX_NAME_LENGTH;
@@ -71,7 +71,7 @@ export const MAX_SEGMENT_LENGTH = NFC_GROWTH * MAX_NAME_LENGTH;
  * holds. The exporter itself writes a name in 3 bytes a unit at most, since a name holds no
  * control character, and so no line longer than 3,861,659 bytes: the bound is that of a tags
  * export written by another program, which may escape every character. Parsing a line this long
- * takes about 20 ms, however it is made (`MAX_LINE_NODES`); its `rel` and its tags are normalised
+ * takes about 20 ms, however it is made (`MAX_LINE_NODES`); its `rel` and its tags are normalized
  * in slices (`segmentsOf`, `tagsOf`).
  */
 export const MAX_LINE_BYTES = 7 * 1024 * 1024;
@@ -81,7 +81,7 @@ export const MAX_LINE_BYTES = 7 * 1024 * 1024;
  * as a file line, it lists 10,000 library folders (`MAX_ROOTS`) of 700 characters, or 37 at the
  * longest path (`MAX_PATH_LENGTH`) of characters JSON escapes, 196,614 bytes each. Reading one this
  * long holds the worker about 20 ms: it is parsed once (`MAX_HEADER_NODES`), and its library
- * folders are not normalised (`rootsOf`).
+ * folders are not normalized (`rootsOf`).
  */
 export const MAX_HEADER_BYTES = MAX_LINE_BYTES;
 /**
@@ -110,7 +110,7 @@ export const MAX_DEFINED_NAMES = 1_000_000;
 /**
  * A run of more combining marks than a file or folder name holds (`MAX_NAME_LENGTH`): no path a
  * computer writes has one. It is matched from the first mark of a run only: tried from each of
- * them, it took longer than the normalisation it guards.
+ * them, it took longer than the normalization it guards.
  */
 const LONG_PATH_MARK_RUN = new RegExp(`(?<!\\p{M})\\p{M}{${MAX_NAME_LENGTH + 1}}`, 'u');
 /**
@@ -163,13 +163,13 @@ export interface TagFileHeader {
   /** `process.platform` of the exporting computer: `null` unless it is one Node knows. */
   readonly platform: string | null;
   /**
-   * Library folders on the exporting computer, as stored there. Normalise them with `nfcOf`: one
+   * Library folders on the exporting computer, as stored there. Normalize them with `nfcOf`: one
    * may hold a run of combining marks far too long for NFC.
    */
   readonly roots: readonly string[];
 }
 
-/** A file of a tags export, checked and normalised. */
+/** A file of a tags export, checked and normalized. */
 export interface ImportEntry {
   readonly root: number;
   /** `rel` split on `/`, NFC. */
@@ -766,7 +766,7 @@ function readHeader(value: Record<string, unknown> | null): ReadHeader {
 
 /**
  * The paths of the library folders a header lists, as written, or `null` unless each is a path a
- * computer can take (`MAX_PATH_LENGTH`). They are not normalised here, whatever runs of combining
+ * computer can take (`MAX_PATH_LENGTH`). They are not normalized here, whatever runs of combining
  * marks they hold: matching does it, through `nfcOf`.
  */
 function rootsOf(value: unknown): string[] | null {
@@ -791,7 +791,7 @@ function dateOf(value: unknown): string | null {
 
 /**
  * The file a line lists, copied field by field, or why it cannot be read. Yields to the event loop
- * on `slicer` while it normalises `rel` and the tags.
+ * on `slicer` while it normalizes `rel` and the tags.
  */
 async function readLine(
   value: Record<string, unknown>,
@@ -848,7 +848,7 @@ async function readLine(
 /**
  * `rel` split on `/`, NFC, or `null` when it does not name a file within its library folder that a
  * computer can hold: longer than the NFC of the longest path, or with a segment longer than that of
- * the longest name. NFC neither makes nor joins a `/`, so each segment is normalised on its own, in
+ * the longest name. NFC neither makes nor joins a `/`, so each segment is normalized on its own, in
  * well under a millisecond (`MAX_SEGMENT_LENGTH`), the event loop running between two of them once
  * a slice is spent.
  */
@@ -884,9 +884,9 @@ interface LineTags {
 
 /**
  * The tags of a line, or `null` when it holds no list of tags. Only the first `MAX_TAGS` are
- * looked at, and each is checked and normalised as any name is (`normalizeTagName`), in a time
+ * looked at, and each is checked and normalized as any name is (`normalizeTagName`), in a time
  * bound by its length: one that is too long, or has a long run of combining marks, is refused
- * before it is normalised. The event loop runs between two of them once a slice is spent: whatever
+ * before it is normalized. The event loop runs between two of them once a slice is spent: whatever
  * a line holds, its tags hold the worker a slice at a time. A tag that cannot be a name is left out
  * on its own.
  */

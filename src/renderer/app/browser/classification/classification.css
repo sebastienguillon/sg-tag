@@ -1,4 +1,4 @@
-/* No box of its own: when the catalogue does not list the file, the panel has no gap for it. */
+/* No box of its own: when the catalog does not list the file, the panel has no gap for it. */
 :host {
   display: contents;
 }

@@ -13,7 +13,7 @@ import type { LibraryApi, LibraryEvents, WorkerHostApi } from '@shared/worker-ap
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { CatalogueService, subjectDefinitions } from './catalogue/catalogue-service';
+import { CatalogService, subjectDefinitions } from './catalog/catalog-service';
 import type { Db } from './database/database';
 import { openDatabase } from './database/database';
 import { DuplicateFinder } from './duplicates/duplicate-finder';
@@ -27,7 +27,7 @@ import type { RootRecord } from './library/roots-repository';
 import { RootsRepository } from './library/roots-repository';
 import { SettingsRepository } from './library/settings-repository';
 import { TagsRepository } from './library/tags-repository';
-import { catalogueRowMatches } from './search/catalogue-text';
+import { catalogRowMatches } from './search/catalog-text';
 import { SearchService } from './search/search-service';
 import { TagExporter } from './tag-transfer/tag-exporter';
 import { TagImporter } from './tag-transfer/tag-importer';
@@ -56,17 +56,17 @@ const MAX_CHANGED_IDS = 5_000;
  * import applied.
  */
 const BUSY = { ok: false, error: { kind: 'busy' } } as const satisfies TagEditResult;
-/** Why the tags of a classification catalogue cannot be added while tags are transferred. */
-const CATALOGUE_WHILE_TRANSFERRING =
+/** Why the tags of a classification catalog cannot be added while tags are transferred. */
+const CATALOG_WHILE_TRANSFERRING =
   'Tags are being exported or imported: add these once that is done.';
-const NO_CATALOGUE = 'No classification catalogue can be read: choose one in Settings.';
+const NO_CATALOG = 'No classification catalog can be read: choose one in Settings.';
 
 /** The indexer worker's services, exposed to the renderer (`LibraryApi`) and the main process. */
 export class Library {
   readonly handlers: RpcHandlers<LibraryApi> = {
     search: async (request) => {
       if (request.query.trim() !== '') {
-        await this.catalogue.current();
+        await this.catalog.current();
       }
       return this.searchService.search(request);
     },
@@ -198,17 +198,17 @@ export class Library {
     closeTagImport: () => {
       this.importer.close();
     },
-    getCatalogue: () => this.catalogue.status(),
-    forgetCatalogue: () => {
-      this.catalogue.forget();
+    getCatalog: () => this.catalog.status(),
+    forgetCatalog: () => {
+      this.catalog.forget();
     },
-    getCatalogueEntry: (id) => this.catalogue.entryFor(id),
-    getCatalogueMatches: async (id, query) => {
-      const located = await this.catalogue.rowFor(id);
-      return located && located.found !== 'changed' ? catalogueRowMatches(located.row, query) : [];
+    getCatalogEntry: (id) => this.catalog.entryFor(id),
+    getCatalogMatches: async (id, query) => {
+      const located = await this.catalog.rowFor(id);
+      return located && located.found !== 'changed' ? catalogRowMatches(located.row, query) : [];
     },
-    addCatalogueTags: async (id, names) => {
-      const located = await this.catalogue.rowFor(id);
+    addCatalogTags: async (id, names) => {
+      const located = await this.catalog.rowFor(id);
       if (located === null) {
         return [];
       }
@@ -220,20 +220,20 @@ export class Library {
         // As for a change to the definition of tags: a tag must stand for the same thing in all
         // the steps of a tags transfer.
         if (this.transferringTags) {
-          throw new Error(CATALOGUE_WHILE_TRANSFERRING);
+          throw new Error(CATALOG_WHILE_TRANSFERRING);
         }
         const applied = this.tags.applyDefinitions(subjectDefinitions(row), false);
         defined = applied.created.length + applied.aliases.length + applied.links.length > 0;
       }
       return wanted.length === 0 ? [] : this.tagFiles([id], wanted, defined);
     },
-    openCatalogueImport: async (filters) => {
+    openCatalogImport: async (filters) => {
       this.refuseImportWhileExporting();
-      const catalogue = await this.catalogue.current();
-      if (catalogue === null) {
-        throw new Error(NO_CATALOGUE);
+      const catalog = await this.catalog.current();
+      if (catalog === null) {
+        throw new Error(NO_CATALOG);
       }
-      return this.importer.openCatalogue(catalogue, filters);
+      return this.importer.openCatalog(catalog, filters);
     },
   };
 
@@ -271,7 +271,7 @@ export class Library {
       this.refuseImportWhileExporting();
       return this.importer.openTagStudio(folder);
     },
-    openCatalogue: (filePath) => this.catalogue.choose(filePath),
+    openCatalog: (filePath) => this.catalog.choose(filePath),
     shutdown: () => this.stop(),
   };
 
@@ -289,7 +289,7 @@ export class Library {
   private readonly trash: TrashGuard;
   private readonly exporter: TagExporter;
   private readonly importer: TagImporter;
-  private readonly catalogue: CatalogueService;
+  private readonly catalog: CatalogService;
   private readonly tools: MediaTools;
   private readonly renderers = new Set<RpcServer<LibraryApi, LibraryEvents>>();
   private readonly changedIds = new Set<number>();
@@ -398,20 +398,20 @@ export class Library {
       },
       copiesDir: path.join(config.dataDir, 'imports'),
     });
-    this.catalogue = new CatalogueService({
+    this.catalog = new CatalogService({
       files: this.files,
       roots: this.roots,
       tags: this.tags,
       settings: this.settings,
-      onContentChanged: (catalogue) => {
-        this.searchService.setCatalogue(
-          catalogue,
-          () => this.catalogue.locator(),
-          (id, locator) => this.catalogue.currentRowFor(id, locator)?.row,
+      onContentChanged: (catalog) => {
+        this.searchService.setCatalog(
+          catalog,
+          () => this.catalog.locator(),
+          (id, locator) => this.catalog.currentRowFor(id, locator)?.row,
         );
       },
       onChanged: () => {
-        this.broadcast('catalogueChanged', null);
+        this.broadcast('catalogChanged', null);
       },
     });
     if (this.tools.ffmpeg === null) {
@@ -426,14 +426,14 @@ export class Library {
     });
     this.thumbnails.startBackground();
     this.fingerprinter.startBackground();
-    // Not waited for: the library is served meanwhile, and asking for the catalogue waits for it.
-    this.catalogue.start().catch((error: unknown) => {
-      log.warn('Cannot read the classification catalogue:', errorMessage(error));
+    // Not waited for: the library is served meanwhile, and asking for the catalog waits for it.
+    this.catalog.start().catch((error: unknown) => {
+      log.warn('Cannot read the classification catalog:', errorMessage(error));
     });
   }
 
   async stop(): Promise<void> {
-    this.catalogue.stop();
+    this.catalog.stop();
     this.importer.close();
     // Before the database closes: an export being written or saved is abandoned and its files
     // deleted.
@@ -478,7 +478,7 @@ export class Library {
     this.markChanged(ids);
     // Library folders count their favorites.
     this.broadcast('rootsChanged', null);
-    // Recognised after a move to another drive, as a tagged file is.
+    // Recognized after a move to another drive, as a tagged file is.
     this.fingerprinter.prioritize(ids);
   }
 

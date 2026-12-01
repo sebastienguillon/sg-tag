@@ -184,6 +184,16 @@ describe('parseQuery', () => {
     ]);
   });
 
+  it('reads favorites in either spelling', () => {
+    const favorite = { type: 'state', state: 'favorite', negated: false };
+    expect(parseQuery('is:favorite is:favorites is:favourite is:favourites')).toEqual([
+      favorite,
+      favorite,
+      favorite,
+      favorite,
+    ]);
+  });
+
   it('ignores incomplete terms typed so far', () => {
     expect(parseQuery('tag: size:> is:')).toEqual([]);
     expect(parseQuery('tag:= tag:=, tag:"= " -tag:=')).toEqual([]);
@@ -213,7 +223,7 @@ describe('parseQuery', () => {
     ]);
   });
 
-  it('normalises folder separators', () => {
+  it('normalizes folder separators', () => {
     expect(parseQuery('in:2024\\japan')).toEqual([
       { type: 'folder', value: '2024/japan', negated: false },
     ]);

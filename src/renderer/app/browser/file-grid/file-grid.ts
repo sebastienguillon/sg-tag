@@ -27,7 +27,7 @@ const GAP = 8;
 const PADDING = 12;
 
 /**
- * Virtualised thumbnail grid. CDK virtual scrolling works on rows of fixed height; each row lays
+ * Virtualized thumbnail grid. CDK virtual scrolling works on rows of fixed height; each row lays
  * out `columns` tiles. Only visible rows (plus a small buffer) exist in the DOM, and only their
  * files are fetched, so 100k results cost the same as 100.
  *

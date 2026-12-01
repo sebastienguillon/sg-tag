@@ -1,11 +1,11 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import type { CatalogueEntry } from '@shared/model';
+import type { CatalogEntry } from '@shared/model';
 import { WorkerClient } from '../../core/worker-client';
 import { FakeWorkerClient, settle } from '../../testing/fake-worker-client';
 import { Classification } from './classification';
 
-const entry: CatalogueEntry = {
+const entry: CatalogEntry = {
   category: 'Animals',
   subcategory: 'Wildlife pets and animal interactions',
   confidence: 'high',
@@ -13,7 +13,7 @@ const entry: CatalogueEntry = {
   reviewReasons: [],
   reviewStatus: null,
   topic: 'A cat on a sofa',
-  visibleContent: 'A grey cat.',
+  visibleContent: 'A gray cat.',
   reviewNotes: null,
   found: 'samePlace',
   classifiedPath: '/library/cat.jpg',
@@ -33,8 +33,8 @@ describe('Classification', () => {
     await settle();
     await fixture.whenStable();
   };
-  const mount = async (shown: CatalogueEntry | null, fileId = 1): Promise<void> => {
-    worker.respond('getCatalogueEntry', () => shown);
+  const mount = async (shown: CatalogEntry | null, fileId = 1): Promise<void> => {
+    worker.respond('getCatalogEntry', () => shown);
     fixture = TestBed.createComponent(Classification);
     fixture.componentRef.setInput('fileId', fileId);
     host = fixture.nativeElement as HTMLElement;
@@ -56,19 +56,19 @@ describe('Classification', () => {
     TestBed.configureTestingModule({ providers: [{ provide: WorkerClient, useValue: worker }] });
   });
 
-  it('shows nothing for a file the catalogue does not list', async () => {
+  it('shows nothing for a file the catalog does not list', async () => {
     await mount(null);
     expect(host.querySelector('section')).toBeNull();
   });
 
-  it('shows what the catalogue says of the file, and the tags it suggests', async () => {
+  it('shows what the catalog says of the file, and the tags it suggests', async () => {
     await mount(entry);
 
     expect(text('h3')).toBe('Classification');
     expect(text('.subject')).toBe('Animals › Wildlife pets and animal interactions');
     expect(
       [...host.querySelectorAll('.meta dt, .meta dd')].map((item) => item.textContent.trim()),
-    ).toEqual(['Confidence', 'high', 'Topic', 'A cat on a sofa', 'Visible content', 'A grey cat.']);
+    ).toEqual(['Confidence', 'high', 'Topic', 'A cat on a sofa', 'Visible content', 'A gray cat.']);
     expect(host.querySelector('.notice')).toBeNull();
     expect(
       [...host.querySelectorAll('.suggestions li')].map((item) =>
@@ -88,7 +88,7 @@ describe('Classification', () => {
     expect(
       [...host.querySelectorAll('.notice')].map((notice) => notice.textContent.trim()),
     ).toEqual([
-      'This file changed since it was classified: what the catalogue says may no longer hold.',
+      'This file changed since it was classified: what the catalog says may no longer hold.',
       'Flagged for further review: Unresolved subject',
     ]);
 
@@ -96,7 +96,7 @@ describe('Classification', () => {
     expect(text('.notice')).toBe('Classified at /library/Unsorted/cat.jpg');
   });
 
-  it('lists why the file needs further review, when the catalogue says', async () => {
+  it('lists why the file needs further review, when the catalog says', async () => {
     await mount({
       ...entry,
       flagged: true,
@@ -111,7 +111,7 @@ describe('Classification', () => {
   });
 
   it('adds a suggested tag, or all those the file lacks, and none it has', async () => {
-    worker.respond('addCatalogueTags', () => []);
+    worker.respond('addCatalogTags', () => []);
     await mount(entry, 7);
 
     suggestion('selfie')?.click();
@@ -119,20 +119,20 @@ describe('Classification', () => {
     addAll()?.click();
     await render();
 
-    expect(worker.callsTo('addCatalogueTags')).toEqual([
+    expect(worker.callsTo('addCatalogTags')).toEqual([
       [7, ['selfie']],
       [7, ['Wildlife pets and animal interactions', 'selfie']],
     ]);
   });
 
-  it('reads the entry again when tags or the catalogue change, keeping the one shown meanwhile', async () => {
+  it('reads the entry again when tags or the catalog change, keeping the one shown meanwhile', async () => {
     await mount(entry);
     const added = {
       ...entry,
       suggestions: entry.suggestions.map((each) => ({ ...each, added: true })),
     };
-    const reading = Promise.withResolvers<CatalogueEntry>();
-    worker.respond('getCatalogueEntry', () => reading.promise);
+    const reading = Promise.withResolvers<CatalogEntry>();
+    worker.respond('getCatalogEntry', () => reading.promise);
 
     worker.emit('tagsChanged', null);
     await settle();
@@ -143,14 +143,14 @@ describe('Classification', () => {
     await render();
     expect(addAll()?.getAttribute('aria-disabled')).toBe('true');
 
-    worker.respond('getCatalogueEntry', () => null);
-    worker.emit('catalogueChanged', null);
+    worker.respond('getCatalogEntry', () => null);
+    worker.emit('catalogChanged', null);
     await render();
     expect(host.querySelector('section')).toBeNull();
   });
 
   it('says why tags could not be added', async () => {
-    worker.respond('addCatalogueTags', () =>
+    worker.respond('addCatalogTags', () =>
       Promise.reject(
         new Error('Tags are being exported or imported: add these once that is done.'),
       ),

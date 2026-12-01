@@ -2,8 +2,8 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import type { DesktopBridge } from '@shared/desktop-api';
 import type {
-  CatalogueEntry,
-  CatalogueTextMatch,
+  CatalogEntry,
+  CatalogTextMatch,
   FileCopy,
   FileDetails,
   Tag,
@@ -138,8 +138,8 @@ describe('DetailsPanel', () => {
     worker.respond('search', () => ({ ids: Int32Array.from([photo.id]), elapsedMs: 0 }));
     worker.respond('listTags', () => []);
     worker.respond('getDetails', () => photo);
-    worker.respond('getCatalogueEntry', () => null);
-    worker.respond('getCatalogueMatches', () => []);
+    worker.respond('getCatalogEntry', () => null);
+    worker.respond('getCatalogMatches', () => []);
     trashed = [];
     trashFile = (id) => {
       trashed.push(id);
@@ -230,7 +230,7 @@ describe('DetailsPanel', () => {
     'shows the search match and starts at the matching passage using %s',
     async (playLabel) => {
       await reload({ ...photo, kind: 'video', format: 'MP4', codec: 'h264' });
-      worker.respond('getCatalogueMatches', (_id, query): readonly CatalogueTextMatch[] =>
+      worker.respond('getCatalogMatches', (_id, query): readonly CatalogTextMatch[] =>
         query === '"riot shield"'
           ? [{ kind: 'description', text: 'A pizza is held up like a riot shield.' }]
           : [
@@ -249,7 +249,7 @@ describe('DetailsPanel', () => {
 
       store.query.set('elephant');
       await render();
-      expect(worker.callsTo('getCatalogueMatches').at(-1)).toEqual([photo.id, 'elephant']);
+      expect(worker.callsTo('getCatalogMatches').at(-1)).toEqual([photo.id, 'elephant']);
       expect(host.querySelector('.search-matches')?.textContent).toContain('an elephant');
       expect(host.querySelector('.search-matches')?.textContent).not.toContain('riot shield');
       expect(host.querySelector('video')).toBeNull();
@@ -266,8 +266,8 @@ describe('DetailsPanel', () => {
     },
   );
 
-  it('shows what the classification catalogue says of one selected file, and of no selection of several', async () => {
-    worker.respond('getCatalogueEntry', (): CatalogueEntry => ({
+  it('shows what the classification catalog says of one selected file, and of no selection of several', async () => {
+    worker.respond('getCatalogEntry', (): CatalogEntry => ({
       category: 'Animals',
       subcategory: 'Wildlife',
       confidence: 'high',
@@ -282,12 +282,12 @@ describe('DetailsPanel', () => {
       suggestions: [{ name: 'Wildlife', kind: 'subject', added: false }],
     }));
     worker.respond('getSelectionTags', () => []);
-    worker.emit('catalogueChanged', null);
+    worker.emit('catalogChanged', null);
     await render();
     expect(host.querySelector('app-classification .subject')?.textContent.trim()).toBe(
       'Animals › Wildlife',
     );
-    expect(worker.callsTo('getCatalogueEntry').at(-1)).toEqual([photo.id]);
+    expect(worker.callsTo('getCatalogEntry').at(-1)).toEqual([photo.id]);
 
     TestBed.inject(LibraryStore).selection.set(new Set([photo.id, 4]));
     await render();

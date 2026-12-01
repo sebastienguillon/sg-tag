@@ -292,7 +292,7 @@ describe('TagEditor', () => {
     );
     expect(document.activeElement).toBe(button('Cancel'));
 
-    // Cancelled, the focus goes back to the offer.
+    // Canceled, the focus goes back to the offer.
     await press(button('Cancel')!, 'Escape');
     expect(confirmation()).toBeNull();
     expect(document.activeElement).toBe(offer);

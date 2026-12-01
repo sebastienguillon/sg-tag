@@ -111,7 +111,7 @@ describe('SettingsPage', () => {
     lastExport = null;
     worker.respond('getLastTagExport', () => lastExport);
     worker.respond('removeRoot', () => undefined);
-    worker.respond('getCatalogue', () => null);
+    worker.respond('getCatalog', () => null);
     exportTags = () => Promise.resolve(exported);
     TestBed.configureTestingModule({
       providers: [
@@ -123,11 +123,11 @@ describe('SettingsPage', () => {
     await mount();
   });
 
-  it('puts the Tags section between Library folders and Diagnostics, the catalogue after it', () => {
+  it('puts the Tags section between Library folders and Diagnostics, the catalog after it', () => {
     expect([...host.querySelectorAll('h2')].map((heading) => text(heading))).toEqual([
       'Library folders',
       'Tags',
-      'Classification catalogue',
+      'Classification catalog',
       'Diagnostics',
     ]);
     expect(text(host.querySelector('app-tag-transfer .counts'))).toBe(

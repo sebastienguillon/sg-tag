@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SettingsRepository } from '../library/settings-repository';
 import type { TestLibrary } from '../testing/test-library';
 import { createTestLibrary, editedTag } from '../testing/test-library';
-import type { Catalogue } from './catalogue-file';
-import { CatalogueService } from './catalogue-service';
+import type { Catalog } from './catalog-file';
+import { CatalogService } from './catalog-service';
 
 const HEADER =
   'Source path,Suggested category,Subcategory,Original size bytes,Original mtime nanoseconds,' +
@@ -16,14 +16,14 @@ const HEADER =
 const row = (filePath: string, subcategory = 'Wildlife', formats = 'phone video;selfie'): string =>
   `${filePath},Animals,${subcategory},10,5000000000,${formats},high,False,A cat`;
 
-describe('CatalogueService', () => {
+describe('CatalogService', () => {
   let dir: string;
   let library: TestLibrary;
   let settings: SettingsRepository;
   let changes: number;
 
-  const serviceOf = (onContentChanged?: (catalogue: Catalogue | null) => void): CatalogueService =>
-    new CatalogueService({
+  const serviceOf = (onContentChanged?: (catalog: Catalog | null) => void): CatalogService =>
+    new CatalogService({
       files: library.files,
       roots: library.roots,
       tags: library.tags,
@@ -37,18 +37,15 @@ describe('CatalogueService', () => {
       checkIntervalMs: 0,
     });
 
-  /** Writes a catalogue of `rows` under `HEADER`; returns its path. */
-  const writeCatalogue = async (
-    rows: readonly string[],
-    name = 'catalogue.csv',
-  ): Promise<string> => {
+  /** Writes a catalog of `rows` under `HEADER`; returns its path. */
+  const writeCatalog = async (rows: readonly string[], name = 'catalog.csv'): Promise<string> => {
     const file = path.join(dir, name);
     await writeFile(file, [HEADER, ...rows].join('\n'));
     return file;
   };
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(os.tmpdir(), 'sg-tag-catalogue-'));
+    dir = await mkdtemp(path.join(os.tmpdir(), 'sg-tag-catalog-'));
     library = createTestLibrary();
     settings = new SettingsRepository(library.db);
     changes = 0;
@@ -58,12 +55,12 @@ describe('CatalogueService', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it('uses a catalogue once chosen, and remembers it', async () => {
+  it('uses a catalog once chosen, and remembers it', async () => {
     const service = serviceOf();
     await service.start();
     expect(await service.status()).toBeNull();
 
-    const file = await writeCatalogue([row('/library/a.jpg'), row('/library/b.jpg'), 'x,y,z']);
+    const file = await writeCatalog([row('/library/a.jpg'), row('/library/b.jpg'), 'x,y,z']);
     const status = await service.choose(file);
 
     const expected = {
@@ -75,7 +72,7 @@ describe('CatalogueService', () => {
     };
     expect(status).toEqual(expected);
     expect(await service.status()).toEqual(expected);
-    expect(settings.catalogueFile()).toBe(file);
+    expect(settings.catalogFile()).toBe(file);
     expect(changes).toBe(1);
 
     // Read again when the indexer starts again.
@@ -84,55 +81,53 @@ describe('CatalogueService', () => {
     expect(await again.status()).toEqual(expected);
   });
 
-  it('keeps the catalogue chosen before when another cannot be used', async () => {
+  it('keeps the catalog chosen before when another cannot be used', async () => {
     const service = serviceOf();
-    const file = await writeCatalogue([row('/library/a.jpg')]);
+    const file = await writeCatalog([row('/library/a.jpg')]);
     await service.choose(file);
     const wrong = path.join(dir, 'wrong.csv');
     await writeFile(wrong, 'Name,Size\na.jpg,10');
 
     await expect(service.choose(wrong)).rejects.toThrow(
-      'This file is not a classification catalogue: it has no “Source path” column.',
+      'This file is not a classification catalog: it has no “Source path” column.',
     );
     expect(await service.status()).toMatchObject({ path: file, rows: 1, error: null });
-    expect(settings.catalogueFile()).toBe(file);
+    expect(settings.catalogFile()).toBe(file);
   });
 
-  it('stops using a catalogue once forgotten', async () => {
+  it('stops using a catalog once forgotten', async () => {
     const service = serviceOf();
     const id = library.addFile('a.jpg', { size: 10, mtimeMs: 5_000 });
-    await service.choose(await writeCatalogue([row('/library/a.jpg')]));
+    await service.choose(await writeCatalog([row('/library/a.jpg')]));
 
     service.forget();
 
     expect(await service.status()).toBeNull();
     expect(await service.entryFor(id)).toBeNull();
-    expect(settings.catalogueFile()).toBeNull();
+    expect(settings.catalogFile()).toBeNull();
     expect(changes).toBe(2);
   });
 
-  it('keeps the active and remembered catalogue when its replacement index fails', async () => {
-    const previous = await writeCatalogue([row('/library/old.mp4')], 'old.csv');
-    const next = await writeCatalogue([row('/library/new.mp4')], 'new.csv');
-    const service = serviceOf((catalogue) => {
-      if (catalogue?.path === next) {
+  it('keeps the active and remembered catalog when its replacement index fails', async () => {
+    const previous = await writeCatalog([row('/library/old.mp4')], 'old.csv');
+    const next = await writeCatalog([row('/library/new.mp4')], 'new.csv');
+    const service = serviceOf((catalog) => {
+      if (catalog?.path === next) {
         throw new Error('Cannot build search index');
       }
     });
     await service.choose(previous);
     await expect(service.choose(next)).rejects.toThrow('Cannot build search index');
     expect((await service.current())?.path).toBe(previous);
-    expect(settings.catalogueFile()).toBe(previous);
+    expect(settings.catalogFile()).toBe(previous);
     expect(changes).toBe(1);
   });
 
   it('refreshes search content when only the sibling changes, breaks, recovers or is removed', async () => {
     const updates: (string | null)[] = [];
-    const service = serviceOf((catalogue) => {
+    const service = serviceOf((catalog) => {
       updates.push(
-        catalogue === null
-          ? null
-          : (catalogue.rows[0]?.transcript?.[0]?.text ?? 'description only'),
+        catalog === null ? null : (catalog.rows[0]?.transcript?.[0]?.text ?? 'description only'),
       );
     });
     const file = path.join(dir, 'media_catalogue.csv');
@@ -176,19 +171,19 @@ describe('CatalogueService', () => {
   });
 
   it('discards a pending choice when the library stops', async () => {
-    const file = await writeCatalogue([row('/library/a.jpg')]);
+    const file = await writeCatalog([row('/library/a.jpg')]);
     const service = serviceOf();
     const choosing = service.choose(file);
     service.stop();
     await expect(choosing).rejects.toThrow('superseded');
-    expect(settings.catalogueFile()).toBeNull();
+    expect(settings.catalogFile()).toBeNull();
     expect(changes).toBe(0);
   });
 
-  it('says what the catalogue says of a file, and which of its tags the file has', async () => {
+  it('says what the catalog says of a file, and which of its tags the file has', async () => {
     const service = serviceOf();
     const id = library.addFile('a.jpg', { size: 10, mtimeMs: 5_000 });
-    await service.choose(await writeCatalogue([row('/library/a.jpg')]));
+    await service.choose(await writeCatalog([row('/library/a.jpg')]));
 
     expect(await service.entryFor(id)).toEqual({
       category: 'Animals',
@@ -227,7 +222,7 @@ describe('CatalogueService', () => {
     const moved = library.addFile('Sorted/b.jpg', { size: 10, mtimeMs: 5_000 });
     const unlisted = library.addFile('Sorted/c.jpg', { size: 10, mtimeMs: 5_000 });
     await service.choose(
-      await writeCatalogue([row('/library/Unsorted/a.jpg'), row('/library/Unsorted/b.jpg')]),
+      await writeCatalog([row('/library/Unsorted/a.jpg'), row('/library/Unsorted/b.jpg')]),
     );
 
     expect(await service.entryFor(changed)).toMatchObject({
@@ -245,19 +240,19 @@ describe('CatalogueService', () => {
     const service = serviceOf();
     library.addFile('Unsorted/a.jpg', { size: 99, mtimeMs: 5_000 });
     const copy = library.addFile('Sorted/a.jpg', { size: 10, mtimeMs: 5_000 });
-    await service.choose(await writeCatalogue([row('/library/Unsorted/a.jpg')]));
+    await service.choose(await writeCatalog([row('/library/Unsorted/a.jpg')]));
 
     expect(await service.entryFor(copy)).toBeNull();
   });
 
-  it('reads the catalogue again when it changed on disk', async () => {
+  it('reads the catalog again when it changed on disk', async () => {
     const service = serviceOf();
     const id = library.addFile('a.jpg', { size: 10, mtimeMs: 5_000 });
-    const file = await writeCatalogue([row('/library/b.jpg')]);
+    const file = await writeCatalog([row('/library/b.jpg')]);
     await service.choose(file);
     expect(await service.entryFor(id)).toBeNull();
 
-    await writeCatalogue([row('/library/a.jpg'), row('/library/b.jpg')]);
+    await writeCatalog([row('/library/a.jpg'), row('/library/b.jpg')]);
     // Another date for sure: some file systems keep it to the second.
     await utimes(file, new Date(), new Date(Date.now() + 10_000));
 
@@ -266,10 +261,10 @@ describe('CatalogueService', () => {
     expect(changes).toBe(2);
   });
 
-  it('says why a catalogue chosen cannot be read any more, and uses it again once it can', async () => {
+  it('says why a catalog chosen cannot be read any more, and uses it again once it can', async () => {
     const service = serviceOf();
     const id = library.addFile('a.jpg', { size: 10, mtimeMs: 5_000 });
-    const file = await writeCatalogue([row('/library/a.jpg')]);
+    const file = await writeCatalog([row('/library/a.jpg')]);
     await service.choose(file);
     await rm(file);
 
@@ -280,18 +275,18 @@ describe('CatalogueService', () => {
       invalid: 0,
       problems: [],
       error:
-        'Cannot read the catalogue: it was moved or deleted, or its drive is not connected. ' +
+        'Cannot read the catalog: it was moved or deleted, or its drive is not connected. ' +
         'Choose it again, or another one.',
     });
-    expect(settings.catalogueFile()).toBe(file);
+    expect(settings.catalogFile()).toBe(file);
 
-    await writeCatalogue([row('/library/a.jpg')]);
+    await writeCatalog([row('/library/a.jpg')]);
     expect(await service.entryFor(id)).toMatchObject({ subcategory: 'Wildlife' });
     expect(changes).toBe(3);
   });
 
-  it('checks the catalogue on disk at most once in a while', async () => {
-    const service = new CatalogueService({
+  it('checks the catalog on disk at most once in a while', async () => {
+    const service = new CatalogService({
       files: library.files,
       roots: library.roots,
       tags: library.tags,
@@ -300,7 +295,7 @@ describe('CatalogueService', () => {
       platform: 'linux',
       checkIntervalMs: 60_000,
     });
-    const file = await writeCatalogue([row('/library/a.jpg')]);
+    const file = await writeCatalog([row('/library/a.jpg')]);
     await service.choose(file);
     await rm(file);
 

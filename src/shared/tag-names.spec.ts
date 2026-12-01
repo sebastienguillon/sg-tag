@@ -133,7 +133,7 @@ describe('normalizeTagName', () => {
     expect(storedAs('\u0338x')).toBe('\u0338x');
     expect(storedAs('\u0338 x')).toBe('\u0338 x');
     expect(storedAs('\u0301=France')).toBe('\u0301=France');
-    // Marks where they belong are part of what is seen: on a heart to show it in colour, on a
+    // Marks where they belong are part of what is seen: on a heart to show it in color, on a
     // digit to draw a keycap, on a Devanagari letter to silence its vowel.
     for (const name of ['\u2764\uFE0F', '1\uFE0F\u20E3', '\u0915\u094D']) {
       expect(storedAs(name), JSON.stringify(name)).toBe(name);
@@ -414,7 +414,7 @@ describe('tagKey', () => {
     expect(tagKey('\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645')).toBe(
       '\u0645\u06CC\u062E\u0648\u0627\u0647\u0645',
     );
-    // A heart in colour and the heart as text; a family and its members side by side.
+    // A heart in color and the heart as text; a family and its members side by side.
     expect(tagKey('\u2764\uFE0F')).toBe('\u2764');
     expect(tagKey(FAMILY)).toBe('\u{1F468}\u{1F469}\u{1F467}');
     // Interlinear annotation characters, drawn as nothing though Unicode does not say so.

@@ -21,7 +21,7 @@ export const MAX_TAG_PARENTS = 100;
 
 /**
  * A run of more than `MAX_TAG_MARK_RUN` marks, matched from the first mark of a run only: tried
- * from each of them, it takes longer than the normalisation it guards.
+ * from each of them, it takes longer than the normalization it guards.
  */
 const LONG_MARK_RUN = new RegExp(`(?<!\\p{M})\\p{M}{${MAX_TAG_MARK_RUN + 1}}`, 'u');
 /** `codes` as one string, so that no invisible character is written in this file. */
@@ -156,7 +156,7 @@ export function withoutUnseen(text: string): string {
  * Every name that passes fits a tags export and can be written as a `tag:` search term.
  */
 export function normalizeTagName(input: string): TagNameCheck {
-  // As written, before normalising: NFC makes a text up to 3 times as long and is slow on long runs
+  // As written, before normalizing: NFC makes a text up to 3 times as long and is slow on long runs
   // of marks, so neither is given the chance.
   if (input.length > MAX_TAG_NAME_LENGTH) {
     return { ok: false, problem: 'tooLong' };
@@ -168,7 +168,7 @@ export function normalizeTagName(input: string): TagNameCheck {
   }
   const name = tagNameText(input);
   const compared = withoutUnseen(name);
-  // Again once normalised: NFC writes a few marks as two (the Greek dialytika tonos, some Tibetan
+  // Again once normalized: NFC writes a few marks as two (the Greek dialytika tonos, some Tibetan
   // vowel signs), so a run short enough as typed can be too long as stored, and the name would be
   // refused when it is read back from a tags export.
   if (LONG_MARK_RUN.test(name) || LONG_MARK_RUN.test(compared)) {
@@ -198,13 +198,13 @@ export function normalizeTagName(input: string): TagNameCheck {
 
 /**
  * What makes two names the same tag: letter case never does (`Été`, `été` and `ÉTÉ` are one tag),
- * accents do (`côte` and `côté` are two). Takes a name already normalised (`normalizeTagName`).
+ * accents do (`côte` and `côté` are two). Takes a name already normalized (`normalizeTagName`).
  *
  * Characters nobody sees never do either (`UNSEEN`): a name pasted from a web page with a
  * zero-width space or a soft hyphen in it is the tag of the name as it reads, and a blank pasted
  * as a space is a space (`BLANKS`). A name is stored as it was typed all the same, as some of
  * these characters shape the letters around them (Persian, the scripts of India) or join several
- * emoji into one: only the comparison leaves them out. So a heart drawn in colour and the same
+ * emoji into one: only the comparison leaves them out. So a heart drawn in color and the same
  * heart drawn as text are one tag, and so are a family emoji and its members side by side.
  *
  * Lower-casing must not depend on where a word ends. JavaScript writes a Greek capital sigma as a

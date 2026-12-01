@@ -263,8 +263,8 @@ export interface TagExportRecord {
   readonly files: number;
 }
 
-/** What tags are imported from: a tags export, a TagStudio library or a classification catalogue. */
-export type TagImportKind = 'tags' | 'tagStudio' | 'catalogue';
+/** What tags are imported from: a tags export, a TagStudio library or a classification catalog. */
+export type TagImportKind = 'tags' | 'tagStudio' | 'catalog';
 
 /** A name of a TagStudio tag or alias, and the name it is imported as. */
 export interface TagStudioRename {
@@ -280,7 +280,7 @@ export interface TagStudioRename {
 
 /** What a TagStudio library holds that SG Tag has no place for, counted. */
 export interface TagStudioLeftOut {
-  /** Tags with a colour. */
+  /** Tags with a color. */
   readonly colors: number;
   /** Tags with an icon. */
   readonly icons: number;
@@ -343,8 +343,8 @@ export interface TagImportSource {
   readonly problems: readonly string[];
   /** For a TagStudio library; `null` otherwise. */
   readonly tagStudio: TagStudioDetails | null;
-  /** For a classification catalogue; `null` otherwise. */
-  readonly catalogue: CatalogueImportDetails | null;
+  /** For a classification catalog; `null` otherwise. */
+  readonly catalog: CatalogImportDetails | null;
 }
 
 /** Why a file of a tags export, or of a TagStudio library, was not found in this library. */
@@ -556,10 +556,10 @@ export interface MediaToolInfo {
 }
 
 /**
- * The rows of a classification catalogue that an import of it includes besides the others: each
+ * The rows of a classification catalog that an import of it includes besides the others: each
  * kind is left out unless included.
  */
-export interface CatalogueFilters {
+export interface CatalogFilters {
   /** Rows whose confidence in the category is low. */
   readonly lowConfidence: boolean;
   /** Rows marked for further review. */
@@ -568,20 +568,20 @@ export interface CatalogueFilters {
   readonly unclear: boolean;
 }
 
-/** A format tag of a classification catalogue that no tag of the library has, and its files. */
-export interface CatalogueFormatItem {
+/** A format tag of a classification catalog that no tag of the library has, and its files. */
+export interface CatalogFormatItem {
   readonly name: string;
   /** Files of the rows imported that have it. */
   readonly files: number;
 }
 
-/** What the preview says of a classification catalogue, besides what any import says. */
-export interface CatalogueImportDetails {
-  readonly filters: CatalogueFilters;
+/** What the preview says of a classification catalog, besides what any import says. */
+export interface CatalogImportDetails {
+  readonly filters: CatalogFilters;
   /** Rows read: one per file it classifies. */
   readonly rows: number;
   /** Rows of each kind that the filters may leave out, whether they do or not; a row may be several. */
-  readonly matching: Readonly<Record<keyof CatalogueFilters, number>>;
+  readonly matching: Readonly<Record<keyof CatalogFilters, number>>;
   /** Rows the filters leave out. */
   readonly leftOut: number;
   /** Labels rewritten to be tag names (a comma, a double quote…), each time one is read. */
@@ -594,11 +594,11 @@ export interface CatalogueImportDetails {
   /** Files of the rows imported that have at least one of them. */
   readonly filesWithoutFormat: number;
   /** The most frequent of them, most files first. */
-  readonly formatItems: readonly CatalogueFormatItem[];
+  readonly formatItems: readonly CatalogFormatItem[];
 }
 
-/** The classification catalogue chosen in Settings, as the indexer last read it. */
-export interface CatalogueStatus {
+/** The classification catalog chosen in Settings, as the indexer last read it. */
+export interface CatalogStatus {
   /** The file chosen. */
   readonly path: string;
   /** Rows read: one per file it classifies. 0 while it cannot be read. */
@@ -614,9 +614,9 @@ export interface CatalogueStatus {
   readonly error: string | null;
 }
 
-/** A tag that the classification catalogue suggests for a file. */
-export interface CatalogueSuggestion {
-  /** The tag's name, as the catalogue writes it once made a valid name. */
+/** A tag that the classification catalog suggests for a file. */
+export interface CatalogSuggestion {
+  /** The tag's name, as the catalog writes it once made a valid name. */
   readonly name: string;
   /** `subject`: the subcategory, below its category; `format`: a format tag. */
   readonly kind: 'subject' | 'format';
@@ -624,8 +624,8 @@ export interface CatalogueSuggestion {
   readonly added: boolean;
 }
 
-/** Evidence from the chosen catalogue for a text search on one file. */
-export type CatalogueTextMatch =
+/** Evidence from the chosen catalog for a text search on one file. */
+export type CatalogTextMatch =
   | { readonly kind: 'description'; readonly text: string }
   | {
       readonly kind: 'transcript';
@@ -634,29 +634,29 @@ export type CatalogueTextMatch =
       readonly endSeconds: number;
     };
 
-/** What the classification catalogue says of one file. */
-export interface CatalogueEntry {
+/** What the classification catalog says of one file. */
+export interface CatalogEntry {
   readonly category: string;
   readonly subcategory: string;
-  /** As the catalogue writes it (`high`, `medium`, `low`); `null` when it says nothing. */
+  /** As the catalog writes it (`high`, `medium`, `low`); `null` when it says nothing. */
   readonly confidence: string | null;
   /** Marked for further review. */
   readonly flagged: boolean;
-  /** Why it needs further review, when the catalogue says. */
+  /** Why it needs further review, when the catalog says. */
   readonly reviewReasons: readonly string[];
   readonly reviewStatus: string | null;
   readonly topic: string | null;
   readonly visibleContent: string | null;
   readonly reviewNotes: string | null;
   /**
-   * How the file was found: at the path the catalogue lists (`samePlace`), there with another size
+   * How the file was found: at the path the catalog lists (`samePlace`), there with another size
    * or date (`changed`), or elsewhere by its name, size and date (`moved`).
    */
   readonly found: 'samePlace' | 'changed' | 'moved';
-  /** Where the file was when it was classified, as the catalogue writes it. */
+  /** Where the file was when it was classified, as the catalog writes it. */
   readonly classifiedPath: string;
   /** The subcategory first, then the format tags. */
-  readonly suggestions: readonly CatalogueSuggestion[];
+  readonly suggestions: readonly CatalogSuggestion[];
 }
 
 export interface Diagnostics {

@@ -74,7 +74,7 @@ export async function fileResponse(
   });
 }
 
-/** Streams the bytes; cancelling the response (the player seeks elsewhere) closes the file. */
+/** Streams the bytes; canceling the response (the player seeks elsewhere) closes the file. */
 function read(file: string, { start, end }: ByteRange): ReadableStream<Uint8Array> {
   return Readable.toWeb(createReadStream(file, { start, end })) as ReadableStream<Uint8Array>;
 }

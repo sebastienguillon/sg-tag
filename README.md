@@ -8,10 +8,10 @@
 Tag and retrieve the images and videos on your computer, fast. macOS, Windows and Linux.
 
 - Indexes every image and video below the library folders you choose, and keeps the index live.
-- Virtualised thumbnail grid with adjustable size; the type of each file is shown on its tile.
+- Virtualized thumbnail grid with adjustable size; the type of each file is shown on its tile.
 - Videos play in the details panel when Chromium can decode them (H.264, VP9, AV1, and HEVC where
   the platform decodes it); Open hands any other format to the system player.
-- Search names, folders, tags and text from the chosen classification catalogue as you type.
+- Search names, folders, tags and text from the chosen classification catalog as you type.
   Filter with `tag:`, `type:`, `ext:`, `size:`, `in:` and `is:`. Press `?` in the search field for the syntax.
 - Tags are plain names (`Japan 2024`, `Ana`). Letter case never distinguishes two tags, accents do,
   and search ignores both: `tag:ete` finds the files tagged `Été`. Characters nobody sees, such as
@@ -78,7 +78,7 @@ Main process: window, protocols, dialogs, shell ───┘
   (`fdir`), follows changes (`@parcel/watcher`), renders thumbnails (`sharp`, `ffmpeg`) into a WebP
   cache. Nothing heavy runs in the main process or the renderer.
 - **Renderer** (`src/renderer`): standalone components, signals, zoneless, OnPush (the v22
-  default). The grid is CDK-virtualised by rows; tiles fetch their data lazily. Searches are
+  default). The grid is CDK-virtualized by rows; tiles fetch their data lazily. Searches are
   "latest wins": one in flight, intermediate keystrokes collapsed.
 - **Main** (`src/main`): serves the renderer over `app://` (strict CSP), thumbnails over `thumb://`
   (falling back to QuickLook / Windows Shell thumbnails for HEIC, RAW…), restarts the indexer if it
@@ -95,7 +95,7 @@ byte-identical, which also means:
   to a file you choose; **Import tags…** adds them back, on this computer or another.
 - Tags are not visible to other apps or machines, except through a tags export.
 - Files renamed or moved outside the app, within or between library folders, stay the same file
-  (tags, thumbnail): they are recognised by device + inode (same volume) or by a content fingerprint
+  (tags, thumbnail): they are recognized by device + inode (same volume) or by a content fingerprint
   (another volume). A tagged file or a favorite that disappears is kept as missing (`is:missing`)
   until it is found again; any other file is forgotten after 30 minutes. When the new path is noticed before
   the deletion (a move to another drive is a copy, then a deletion), the deletion must follow within
@@ -123,7 +123,7 @@ them (tens at the longest paths a computer takes): Export tags… refuses a larg
 save a file that Import tags… would refuse. A tags export made by an earlier version of SG Tag
 (version 1 of the format) can no longer be imported. Importing a tags export shows what it would add
 before writing anything, only ever adds tags, and can be repeated: tags already there are skipped,
-and the library's own spelling of a tag wins. A file is recognised by its content (same size and
+and the library's own spelling of a tag wins. A file is recognized by its content (same size and
 fingerprint, or same name, size and modification time), even if it was renamed, moved, or its
 library folder has another path on this computer; a file at the very same path whose content changed
 since keeps its tags, as when the app follows it, unless most files around it changed too. Files not
@@ -152,24 +152,24 @@ deleted once read, so TagStudio may stay open and its library is never changed.
   that file's path, the file gets the tags of both. Files TagStudio lists that SG Tag does not
   index (not images or videos), and files of a name several files have, are listed and not tagged.
 - Files that have the built-in tag Favorite become favorites, rather than getting a tag.
-- Not carried over, and counted: colours, icons, categories, the hidden setting (hidden tags come
+- Not carried over, and counted: colors, icons, categories, the hidden setting (hidden tags come
   over as ordinary tags), fields, the built-in tag Archived when no file has it, and Meta Tags.
 
-### Searching and tagging from a classification catalogue (experimental)
+### Searching and tagging from a classification catalog (experimental)
 
 The `media-understanding` skill publishes its findings under `<destination>/published/current/`.
-In **Settings → Classification catalogue**, choose `<destination>/published/current/media_catalogue.csv`.
-SG Tag reads one catalogue at a time and refreshes it when it changes. For a selected file, the
+In **Settings → Classification catalog**, choose `<destination>/published/current/media_catalogue.csv`.
+SG Tag reads one catalog at a time and refreshes it when it changes. For a selected file, the
 details panel shows its category, subcategory, confidence, topic, visible content and review notes.
 Under **Suggested tags**, click **+** beside a tag to keep it, or **Add all** for that file.
 Accepted tags go into the active SG Tag library database alongside your manual tags. When you
-switch to another folder's catalogue, the tags you already accepted stay in that database.
+switch to another folder's catalog, the tags you already accepted stay in that database.
 
 Use the library search bar to find words in a file’s description or in its transcript. Put a phrase
 in double quotes to find those words together. Select a result to see the matching text in the
 details panel. For a spoken match, click its timestamp to play the video from that passage.
 For transcript search, keep `<destination>/published/current/transcripts.jsonl` and
-`<destination>/published/current/manifest.json` alongside the CSV. Choosing a catalogue enables
+`<destination>/published/current/manifest.json` alongside the CSV. Choosing a catalog enables
 text search immediately. Tags are saved when you accept or import them.
 
 To import the skill’s full tag export, choose **Settings → Tags → Import tags…** and select
@@ -178,10 +178,10 @@ tag assignments, definitions, aliases and parent tags before you confirm.
 
 - The subcategory is the tag a file gets, with its category as its parent tag, so `tag:<category>`
   finds the files of all its subcategories. Format tags (`Format and secondary tags`) are plain tags.
-- Labels come in as the catalogue writes them. Rename a tag with "Keep … as an alias", or merge two,
-  and the catalogue's label still names it. A label a tag name cannot hold (a comma, a double
+- Labels come in as the catalog writes them. Rename a tag with "Keep … as an alias", or merge two,
+  and the catalog's label still names it. A label a tag name cannot hold (a comma, a double
   quote, a leading `=`) is rewritten, as the TagStudio import does.
-- A file is the one at the catalogue's `Source path`, or, once moved, the one file in the library
+- A file is the one at the catalog's `Source path`, or, once moved, the one file in the library
   folders with its name, size and date (`Original size bytes`, `Original mtime nanoseconds`). A file
   found at its path with another size or date is said to have changed since it was classified.
 - Required columns: `Source path`, `Suggested category` and `Subcategory`. Also read when there:
@@ -190,9 +190,9 @@ tag assignments, definitions, aliases and parent tags before you confirm.
   `Visible content` and `Review notes`. UTF-8, up to 256 MiB.
 - Format tags are read as a JSON list (`["phone video", "selfie"]`) or separated by `;`.
   `Needs further review` is `True` or `False`, or the reasons as a JSON list or as text. A row whose
-  path the catalogue withholds is left out, and Settings says so.
+  path the catalog withholds is left out, and Settings says so.
 
-Settings → **Import from catalogue…** then tags every file the catalogue lists at once. As with a
+Settings → **Import from catalog…** then tags every file the catalog lists at once. As with a
 tags export, it shows what it would add before writing anything, only ever adds tags, and can be
 repeated.
 

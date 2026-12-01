@@ -44,7 +44,7 @@ describe('query terms', () => {
     );
   });
 
-  it('recognizes catalogue text in mixed queries and ignores tag and file filters', () => {
+  it('recognizes catalog text in mixed queries and ignores tag and file filters', () => {
     for (const query of ['"riot shield"', 'type:video -elephant', '"tag:Japan"', 'lens:canon']) {
       expect(holdsFreeText(query)).toBe(true);
     }

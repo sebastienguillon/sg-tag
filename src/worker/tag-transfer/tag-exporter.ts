@@ -391,7 +391,7 @@ export class TagExporter {
 
   /**
    * Reads and stores the fingerprints that files of `page` on connected drives lack: files are
-   * best recognised by their content when the export is imported. Unreadable files go without, and
+   * best recognized by their content when the export is imported. Unreadable files go without, and
    * so do those left once `signal` is aborted.
    */
   private async readFingerprints(

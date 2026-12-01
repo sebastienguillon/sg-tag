@@ -8,7 +8,7 @@
 @let removing = store.removingFolder();
 @let kind = importKind();
 @let source = sourceWords();
-@let catalogueReady = canImportCatalogue();
+@let catalogReady = canImportCatalog();
 
 <p class="lead">
   Tags are kept only in SG Tag’s data folder, never in your files: that folder holds their only
@@ -72,18 +72,18 @@
     Import from TagStudio…
   </button>
   <button
-    #catalogueButton
+    #catalogButton
     type="button"
     class="button"
-    [attr.aria-disabled]="store.busy() || !catalogueReady ? 'true' : null"
-    [attr.aria-describedby]="catalogueReady ? null : catalogueHintId"
-    [attr.title]="catalogueReady ? null : catalogueHint"
-    (click)="openCatalogue()"
+    [attr.aria-disabled]="store.busy() || !catalogReady ? 'true' : null"
+    [attr.aria-describedby]="catalogReady ? null : catalogHintId"
+    [attr.title]="catalogReady ? null : catalogHint"
+    (click)="openCatalog()"
   >
-    Import from catalogue…
+    Import from catalog…
   </button>
-  @if (!catalogueReady) {
-    <span class="visually-hidden" [id]="catalogueHintId">{{ catalogueHint }}</span>
+  @if (!catalogReady) {
+    <span class="visually-hidden" [id]="catalogHintId">{{ catalogHint }}</span>
   }
 </div>
 @if (nothingToExport) {
@@ -223,14 +223,13 @@
         Nothing was added.
       }
     </p>
-    @if (result.notFound > 0 && kind === 'catalogue') {
+    @if (result.notFound > 0 && kind === 'catalog') {
       <p>
-        {{ result.notFound | number }} file{{ result.notFound === 1 ? '' : 's' }} of the catalogue
+        {{ result.notFound | number }} file{{ result.notFound === 1 ? '' : 's' }} of the catalog
         {{ result.notFound === 1 ? 'was' : 'were' }} not found, or
         {{ result.notFound === 1 ? 'is not an image or a video' : 'are not images or videos' }}, so
         {{ result.notFound === 1 ? 'its' : 'their' }} tags were not imported. Import from the
-        catalogue again once the files are in your library folders: tags already imported are
-        skipped.
+        catalog again once the files are in your library folders: tags already imported are skipped.
       </p>
     } @else if (result.notFound > 0 && kind === 'tagStudio') {
       <!-- Some may be files SG Tag does not index: adding folders would not find those. -->

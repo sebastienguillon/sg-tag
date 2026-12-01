@@ -37,7 +37,7 @@ database version 400) and checked against a real library at version 102.
 | same name, other parent tags  | `Name (Parent)`, the disambiguation parent first, then each parent; then `Name (P) (2)` |
 | tags of a file                | tags of the file found                                                                  |
 | tags on no file               | made all the same (kept, as any tag an import describes)                                |
-| colours, icons, categories    | not carried over: counted in the preview                                                |
+| colors, icons, categories     | not carried over: counted in the preview                                                |
 | hidden (Archived by default)  | an ordinary tag: the setting is counted as not carried over                             |
 | fields (title, notes, dates…) | not carried over: counted                                                               |
 | rows pointing at nothing      | dropped and counted (TagStudio does not enforce foreign keys)                           |
@@ -90,5 +90,5 @@ database version 400) and checked against a real library at version 102.
 
 ## Not in this pull request
 
-`ts_library.json`; reading TagStudio's list of libraries; colours; fields as tags; keeping a
+`ts_library.json`; reading TagStudio's list of libraries; colors; fields as tags; keeping a
 TagStudio library in step with SG Tag after the import.

@@ -1,6 +1,6 @@
 import { createLogger } from '@shared/log';
 import type {
-  CatalogueFilters,
+  CatalogFilters,
   TagDefinitionCounts,
   TagImportAdditions,
   TagImportDefinitions,
@@ -18,10 +18,10 @@ import { tagKey } from '@shared/tag-names';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import type { Catalogue } from '../catalogue/catalogue-file';
-import { catalogueImport } from '../catalogue/catalogue-import';
-import type { CataloguePlace } from '../catalogue/catalogue-locator';
-import { matchCatalogueEntries } from '../catalogue/catalogue-matcher';
+import type { Catalog } from '../catalog/catalog-file';
+import { catalogImport } from '../catalog/catalog-import';
+import type { CatalogPlace } from '../catalog/catalog-locator';
+import { matchCatalogEntries } from '../catalog/catalog-matcher';
 import { isDirectory } from '../indexer/crawler';
 import { fingerprint } from '../indexer/fingerprint';
 import type {
@@ -145,20 +145,20 @@ interface Plan {
   readonly targets: ReadonlyMap<number, Target>;
 }
 
-/** The open tags export, TagStudio library or classification catalogue. */
+/** The open tags export, TagStudio library or classification catalog. */
 interface Session {
   readonly token: string;
   /**
    * How its files are found: by their content, in a TagStudio library by their place, in a
-   * classification catalogue by their place, or their name, size and date (`places`).
+   * classification catalog by their place, or their name, size and date (`places`).
    */
   readonly kind: TagImportKind;
   readonly parsed: ParsedTagFile;
-  /** For a classification catalogue: where each entry's file was when it was classified. */
-  readonly places?: readonly CataloguePlace[];
+  /** For a classification catalog: where each entry's file was when it was classified. */
+  readonly places?: readonly CatalogPlace[];
   /**
    * The `tagKey` of the names that only name tags of the library: importing gives them to files
-   * but never makes them (the format tags of a classification catalogue).
+   * but never makes them (the format tags of a classification catalog).
    */
   readonly existingOnly?: ReadonlySet<string>;
   /** The latest preview; none while another is being made. */
@@ -265,7 +265,7 @@ export class TagImporter {
         invalid,
         problems,
         tagStudio: null,
-        catalogue: null,
+        catalog: null,
       };
     } finally {
       this.settle(task);
@@ -310,7 +310,7 @@ export class TagImporter {
         invalid,
         problems,
         tagStudio: details,
-        catalogue: null,
+        catalog: null,
       };
     } finally {
       this.settle(task);
@@ -318,30 +318,26 @@ export class TagImporter {
   }
 
   /**
-   * Opens `catalogue`, a classification catalogue already read, its rows left out as `filters`
+   * Opens `catalog`, a classification catalog already read, its rows left out as `filters`
    * say, instead of any other tags export or library: each file kept gets its subcategory, made
    * below its category, and those of its format tags that a tag of the library has as a name or an
    * alias.
    */
-  openCatalogue(catalogue: Catalogue, filters: CatalogueFilters): TagImportSource {
+  openCatalog(catalog: Catalog, filters: CatalogFilters): TagImportSource {
     this.refuseWhileApplying();
     this.close();
-    const { parsed, places, formats, details } = catalogueImport(
-      catalogue,
-      filters,
-      this.options.tags,
-    );
+    const { parsed, places, formats, details } = catalogImport(catalog, filters, this.options.tags);
     const { entries, tagCount, invalid, problems } = parsed;
     log.info(
-      `Opened a classification catalogue of ${String(details.rows)} rows for import: ` +
+      `Opened a classification catalog of ${String(details.rows)} rows for import: ` +
         `${String(entries.length)} kept, ${String(tagCount)} tags`,
     );
     const token = randomUUID();
-    this.session = { token, kind: 'catalogue', parsed, places, existingOnly: formats, plan: null };
+    this.session = { token, kind: 'catalog', parsed, places, existingOnly: formats, plan: null };
     return {
       token,
-      kind: 'catalogue',
-      name: path.basename(catalogue.path),
+      kind: 'catalog',
+      name: path.basename(catalog.path),
       exportedAt: parsed.header.exportedAt,
       // Its files are on this computer.
       platform: null,
@@ -350,7 +346,7 @@ export class TagImporter {
       invalid,
       problems,
       tagStudio: null,
-      catalogue: details,
+      catalog: details,
     };
   }
 
@@ -403,7 +399,7 @@ export class TagImporter {
   }
 
   /**
-   * The file each entry of the open tags export, TagStudio library or classification catalogue is
+   * The file each entry of the open tags export, TagStudio library or classification catalog is
    * in this library, found as its kind allows.
    */
   private match(
@@ -416,8 +412,8 @@ export class TagImporter {
     const { files } = this.options;
     const insensitive = this.caseInsensitive;
     switch (session.kind) {
-      case 'catalogue':
-        return matchCatalogueEntries(session.parsed, session.places ?? [], {
+      case 'catalog':
+        return matchCatalogEntries(session.parsed, session.places ?? [], {
           files,
           roots,
           caseInsensitive: insensitive,

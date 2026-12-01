@@ -114,7 +114,7 @@ rule:
   (Persian, the scripts of India) or join emoji; only a byte order mark is removed, which
   JavaScript takes for whitespace, and whitespace is collapsed and trimmed through them. Blanks
   pasted as spaces (Hangul fillers, the blank Braille pattern) compare as a space. The two bidi
-  overrides, which reorder the letters drawn, are refused. Accepted consequences: a heart in colour
+  overrides, which reorder the letters drawn, are refused. Accepted consequences: a heart in color
   and the same heart as text are one tag, and so are a family emoji and its members side by side,
   and a Persian or Mongolian word with and without the character that shapes it. One exception:
   the tag characters of a well-formed flag stay, as they are all that tells the flags of England,
@@ -185,7 +185,7 @@ times.
 **While tags are exported or imported**: definition edits answer `busy`; tagging files stays
 allowed.
 
-**For the importers** (tags import, TagStudio, classification catalogue), in `TagsRepository`:
+**For the importers** (tags import, TagStudio, classification catalog), in `TagsRepository`:
 `resolve(names)` (writes nothing), one additive `applyDefinitions([{ name, aliases, parents }])`
 with a dry run for previews, returning what it created, added and skipped and why, and
 `attach(fileIds, tagIds)`. Loops in a bulk set: one linear pass finds groups of tags that would
@@ -238,7 +238,7 @@ export cannot hold.
   button that searches. It explains a match made through a parent, and why removing France from a
   file tagged Paris does not take it out of `tag:France`.
 - Confirmations use the existing inline pattern (Cancel focused, Escape cancels).
-- `/tags`: a flat virtualised list sorted by name (name, parents, own count, "N tags below");
+- `/tags`: a flat virtualized list sorted by name (name, parents, own count, "N tags below");
   filter box; "Unused" and "No parent" filters; arrows, Enter into the editor, Escape back; New
   tag; Merge into…; a shortcut matched on the character typed, handled at app level.
 - `listTags` keeps own counts only (counts with the tags below for every tag: about 1 s).
@@ -331,6 +331,6 @@ Moved to its own plan, `tagstudio-import.md`.
 
 ## Not in v1
 
-Colours and categories; showing inherited tags as chips; a tree view or drag and drop; selecting
+Colors and categories; showing inherited tags as chips; a tree view or drag and drop; selecting
 several tags on `/tags`; matched tags in the status bar; refusing a parent that is already above
 through another tag.

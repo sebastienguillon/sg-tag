@@ -94,7 +94,7 @@ export class DetailsPanel {
   private editorOpener: HTMLElement | null = null;
   /** Bumped when tags or files change, to reload what is displayed. */
   private readonly revision = signal(0);
-  private readonly catalogueRevision = signal(0);
+  private readonly catalogRevision = signal(0);
 
   protected readonly revealLabel = REVEAL_LABELS[this.platform] ?? 'Show in folder';
   protected readonly trashName = TRASH_NAMES[this.platform] ?? 'Trash';
@@ -113,18 +113,18 @@ export class DetailsPanel {
     },
     loader: ({ params }) => this.worker.call('getDetails', params.id),
   });
-  private readonly catalogueMatches = resource({
+  private readonly catalogMatches = resource({
     params: () => {
       const id = this.singleId();
       const query = this.store.query();
       return id !== undefined && holdsFreeText(query)
-        ? { id, query, revision: this.catalogueRevision(), connection: this.worker.generation() }
+        ? { id, query, revision: this.catalogRevision(), connection: this.worker.generation() }
         : undefined;
     },
-    loader: ({ params }) => this.worker.call('getCatalogueMatches', params.id, params.query),
+    loader: ({ params }) => this.worker.call('getCatalogMatches', params.id, params.query),
   });
   protected readonly matches = computed(() =>
-    this.catalogueMatches.hasValue() ? this.catalogueMatches.value() : [],
+    this.catalogMatches.hasValue() ? this.catalogMatches.value() : [],
   );
   protected readonly firstTranscriptStart = computed(
     () => this.matches().find((match) => match.kind === 'transcript')?.startSeconds ?? 0,
@@ -350,11 +350,11 @@ export class DetailsPanel {
     };
     const subscriptions = [
       this.worker.on('tagsChanged', bump),
-      this.worker.on('catalogueChanged', () => this.catalogueRevision.update((value) => value + 1)),
+      this.worker.on('catalogChanged', () => this.catalogRevision.update((value) => value + 1)),
       this.worker.on('filesChanged', ({ ids }) => {
         const id = this.singleId();
         if (id !== undefined && (ids === null || ids.includes(id))) {
-          this.catalogueRevision.update((value) => value + 1);
+          this.catalogRevision.update((value) => value + 1);
         }
         // The copies too: one moved to the Trash, changed or deleted must not linger in the list.
         const copies = this.file()?.copies ?? [];

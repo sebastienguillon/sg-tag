@@ -8,7 +8,7 @@
 
 @if (status) {
   <dl>
-    <dt>Catalogue</dt>
+    <dt>Catalog</dt>
     <dd>
       <code>{{ status.path }}</code>
     </dd>
@@ -39,7 +39,7 @@
     [attr.aria-disabled]="store.choosing() ? 'true' : null"
     (click)="choose()"
   >
-    {{ status ? 'Choose another…' : 'Choose catalogue…' }}
+    {{ status ? 'Choose another…' : 'Choose catalog…' }}
   </button>
   @if (status) {
     <button type="button" class="button" (click)="forget()">Stop using it</button>

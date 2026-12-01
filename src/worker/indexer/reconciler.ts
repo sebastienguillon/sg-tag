@@ -147,7 +147,7 @@ export class Reconciler {
       ({ disk, known }) => !known || known.missing || isGrowingCopy(known, disk, now),
     );
     // Rows matched in this batch. Same inodes first, both ways and across the whole batch: a copy
-    // recognised by its fingerprint must not take the row of a file found as itself.
+    // recognized by its fingerprint must not take the row of a file found as itself.
     const claimed = new Set<number>();
     const matches = this.missingByInode(fresh, claimed);
     const busy = new Set(writes.flatMap(({ known }) => (known ? [known.id] : [])));

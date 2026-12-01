@@ -10,8 +10,8 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import type {
-  CatalogueFilters,
-  CatalogueImportDetails,
+  CatalogFilters,
+  CatalogImportDetails,
   TagImportMissReason,
   TagImportPreview as Preview,
   TagImportSkip,
@@ -56,7 +56,7 @@ function leftOutLines(leftOut: TagStudioLeftOut, locale: string): string[] {
   const tags = (count: number): string => counted(count, 'tag', 'tags', locale);
   const lines: string[] = [];
   if (leftOut.colors > 0) {
-    lines.push(`The colours of ${tags(leftOut.colors)}`);
+    lines.push(`The colors of ${tags(leftOut.colors)}`);
   }
   if (leftOut.icons > 0) {
     lines.push(`The icons of ${tags(leftOut.icons)}`);
@@ -90,14 +90,14 @@ function leftOutLines(leftOut: TagStudioLeftOut, locale: string): string[] {
   return lines;
 }
 
-/** A kind of rows of a classification catalogue that its import may leave out, as a checkbox. */
+/** A kind of rows of a classification catalog that its import may leave out, as a checkbox. */
 interface FilterChoice {
-  readonly key: keyof CatalogueFilters;
+  readonly key: keyof CatalogFilters;
   readonly label: string;
 }
 
-/** The kinds of rows a catalogue has, each as its checkbox says it. */
-function filterChoicesOf(details: CatalogueImportDetails, locale: string): FilterChoice[] {
+/** The kinds of rows a catalog has, each as its checkbox says it. */
+function filterChoicesOf(details: CatalogImportDetails, locale: string): FilterChoice[] {
   const rows = (count: number): string => counted(count, 'row', 'rows', locale);
   const { matching } = details;
   const choices: FilterChoice[] = [];
@@ -185,14 +185,14 @@ export class TagImportPreview {
   protected readonly summaryId = `tag-import-summary-${nextId++}`;
   /** What is said of a TagStudio library: `null` for a tags export. */
   protected readonly tagStudio = computed(() => this.source().tagStudio);
-  /** What is said of a classification catalogue: `null` for anything else. */
-  protected readonly catalogue = computed(() => this.source().catalogue);
-  /** The rows of the catalogue that the import may leave out, each as a checkbox. */
+  /** What is said of a classification catalog: `null` for anything else. */
+  protected readonly catalog = computed(() => this.source().catalog);
+  /** The rows of the catalog that the import may leave out, each as a checkbox. */
   protected readonly filterChoices = computed(() => {
-    const details = this.catalogue();
+    const details = this.catalog();
     return details === null ? [] : filterChoicesOf(details, this.locale);
   });
-  /** The files of a catalogue are on this computer, as those of a TagStudio library are. */
+  /** The files of a catalog are on this computer, as those of a TagStudio library are. */
   protected readonly reasonLabels = computed(() =>
     this.source().kind === 'tags' ? REASON_LABELS : TAGSTUDIO_REASON_LABELS,
   );
@@ -200,8 +200,8 @@ export class TagImportPreview {
     switch (this.source().kind) {
       case 'tagStudio':
         return 'Folder of the TagStudio library';
-      case 'catalogue':
-        return 'Folder of the catalogue';
+      case 'catalog':
+        return 'Folder of the catalog';
       case 'tags':
         return 'Library folders in the tags export';
     }
@@ -314,11 +314,11 @@ export class TagImportPreview {
     }
   }
 
-  /** Includes the rows of `key`, or leaves them out: the catalogue is previewed again. */
-  protected setFilter(key: keyof CatalogueFilters, included: boolean): void {
-    const details = this.catalogue();
+  /** Includes the rows of `key`, or leaves them out: the catalog is previewed again. */
+  protected setFilter(key: keyof CatalogFilters, included: boolean): void {
+    const details = this.catalog();
     if (details !== null && !this.locked()) {
-      void this.store.filterCatalogue({ ...details.filters, [key]: included });
+      void this.store.filterCatalog({ ...details.filters, [key]: included });
     }
   }
 

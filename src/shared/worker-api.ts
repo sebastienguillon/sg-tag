@@ -1,8 +1,8 @@
 import type {
-  CatalogueEntry,
-  CatalogueFilters,
-  CatalogueStatus,
-  CatalogueTextMatch,
+  CatalogEntry,
+  CatalogFilters,
+  CatalogStatus,
+  CatalogTextMatch,
   Diagnostics,
   FileDetails,
   FileSummary,
@@ -125,31 +125,31 @@ export interface LibraryApi {
   /** Stops reading or matching a tags export and forgets it; an import being applied finishes. */
   readonly closeTagImport: () => void;
   /**
-   * The classification catalogue chosen (`WorkerHostApi.openCatalogue`), read again first if it
+   * The classification catalog chosen (`WorkerHostApi.openCatalog`), read again first if it
    * changed on disk; `null` when none is chosen.
    */
-  readonly getCatalogue: () => CatalogueStatus | null;
-  /** Stops using the classification catalogue. The tags it gave stay. */
-  readonly forgetCatalogue: () => void;
+  readonly getCatalog: () => CatalogStatus | null;
+  /** Stops using the classification catalog. The tags it gave stay. */
+  readonly forgetCatalog: () => void;
   /**
-   * What the classification catalogue says of file `id`, and which of the tags it suggests the file
-   * has; `null` when no catalogue is chosen or it does not list the file.
+   * What the classification catalog says of file `id`, and which of the tags it suggests the file
+   * has; `null` when no catalog is chosen or it does not list the file.
    */
-  readonly getCatalogueEntry: (id: number) => CatalogueEntry | null;
-  /** Matching catalogue passages for a selected search result, with seek times for speech. */
-  readonly getCatalogueMatches: (id: number, query: string) => readonly CatalogueTextMatch[];
+  readonly getCatalogEntry: (id: number) => CatalogEntry | null;
+  /** Matching catalog passages for a selected search result, with seek times for speech. */
+  readonly getCatalogMatches: (id: number, query: string) => readonly CatalogTextMatch[];
   /**
-   * Gives file `id` the tags among `names` that the classification catalogue suggests for it; other
+   * Gives file `id` the tags among `names` that the classification catalog suggests for it; other
    * names are passed over. The subcategory comes with its category as its parent tag, as an import
-   * of the catalogue gives it. Answers for each name added, as `addTags` does.
+   * of the catalog gives it. Answers for each name added, as `addTags` does.
    */
-  readonly addCatalogueTags: (id: number, names: readonly string[]) => readonly TagAddOutcome[];
+  readonly addCatalogTags: (id: number, names: readonly string[]) => readonly TagAddOutcome[];
   /**
-   * Opens the classification catalogue chosen for import, its rows left out as `filters` say, and
+   * Opens the classification catalog chosen for import, its rows left out as `filters` say, and
    * keeps it for `planTagImport`, replacing any tags export or library open. Throws, saying why,
    * when none can be read.
    */
-  readonly openCatalogueImport: (filters: CatalogueFilters) => TagImportSource;
+  readonly openCatalogImport: (filters: CatalogFilters) => TagImportSource;
 }
 
 export interface LibraryEvents {
@@ -166,8 +166,8 @@ export interface LibraryEvents {
    */
   readonly tagDefinitionsChanged: null;
   readonly rootsChanged: null;
-  /** A classification catalogue was chosen or forgotten, or the one chosen was read again. */
-  readonly catalogueChanged: null;
+  /** A classification catalog was chosen or forgotten, or the one chosen was read again. */
+  readonly catalogChanged: null;
 }
 
 /** Where the main process should get a thumbnail from. */
@@ -213,11 +213,11 @@ export interface WorkerHostApi {
    */
   readonly openTagStudioImport: (folder: string) => TagImportSource;
   /**
-   * Reads the classification catalogue at `filePath`, a CSV file the user chose in an open dialog,
+   * Reads the classification catalog at `filePath`, a CSV file the user chose in an open dialog,
    * and uses it from then on instead of any other. Throws, saying why, when it cannot be used: the
-   * catalogue chosen before then stays.
+   * catalog chosen before then stays.
    */
-  readonly openCatalogue: (filePath: string) => CatalogueStatus;
+  readonly openCatalog: (filePath: string) => CatalogStatus;
   readonly shutdown: () => void;
 }
 

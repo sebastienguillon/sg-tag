@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { TagImportKind } from '@shared/model';
-import { CatalogueStore } from '../../core/catalogue-store';
+import { CatalogStore } from '../../core/catalog-store';
 import { TagsStore } from '../../core/tags-store';
 import { Icon } from '../../ui/icon/icon';
 import { TagImportPreview } from './tag-import-preview';
@@ -27,14 +27,14 @@ let nextId = 0;
 const SOURCE_WORDS: Readonly<Record<TagImportKind, string>> = {
   tags: 'tags export',
   tagStudio: 'TagStudio library',
-  catalogue: 'catalogue',
+  catalog: 'catalog',
 };
 
 /** What a sentence asks to import again, after `import`. */
 const AGAIN_WORDS: Readonly<Record<TagImportKind, string>> = {
   tags: 'the tags export',
   tagStudio: 'from TagStudio',
-  catalogue: 'from the catalogue',
+  catalog: 'from the catalog',
 };
 
 /** The Tags section of Settings: where tags are kept, exporting them, and importing a tags export. */
@@ -48,7 +48,7 @@ const AGAIN_WORDS: Readonly<Record<TagImportKind, string>> = {
 export class TagTransfer {
   protected readonly store = inject(TagTransferStore);
   private readonly tagsStore = inject(TagsStore);
-  private readonly catalogues = inject(CatalogueStore);
+  private readonly catalogs = inject(CatalogStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly locale = inject(LOCALE_ID);
@@ -64,8 +64,8 @@ export class TagTransfer {
   private readonly importButton = viewChild.required<ElementRef<HTMLButtonElement>>('importButton');
   private readonly tagStudioButton =
     viewChild.required<ElementRef<HTMLButtonElement>>('tagStudioButton');
-  private readonly catalogueButton =
-    viewChild.required<ElementRef<HTMLButtonElement>>('catalogueButton');
+  private readonly catalogButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('catalogButton');
   private readonly preview = viewChild(TagImportPreview);
 
   protected readonly tagCount = computed(() => this.tagsStore.tags().length);
@@ -103,12 +103,12 @@ export class TagTransfer {
   });
   /** Ties Export tags… to the reason it cannot export. */
   protected readonly hintId = `export-hint-${nextId}`;
-  /** Ties Import from catalogue… to the reason it cannot import. */
-  protected readonly catalogueHintId = `catalogue-hint-${nextId++}`;
-  /** Why Import from catalogue… cannot import. */
-  protected readonly catalogueHint =
-    'To import from a classification catalogue, choose one under Classification catalogue below.';
-  /** What the import shown is from: a tags export, a TagStudio library or a catalogue. */
+  /** Ties Import from catalog… to the reason it cannot import. */
+  protected readonly catalogHintId = `catalog-hint-${nextId++}`;
+  /** Why Import from catalog… cannot import. */
+  protected readonly catalogHint =
+    'To import from a classification catalog, choose one under Classification catalog below.';
+  /** What the import shown is from: a tags export, a TagStudio library or a catalog. */
   protected readonly importKind = computed((): TagImportKind => {
     const state = this.store.importState();
     switch (state.step) {
@@ -124,9 +124,9 @@ export class TagTransfer {
   protected readonly sourceWords = computed(() => SOURCE_WORDS[this.importKind()]);
   /** What a sentence asks to import again, after `import`. */
   protected readonly againWords = computed(() => AGAIN_WORDS[this.importKind()]);
-  /** A classification catalogue is chosen, and can be read. */
-  protected readonly canImportCatalogue = computed(() => {
-    const status = this.catalogues.status.hasValue() ? this.catalogues.status.value() : null;
+  /** A classification catalog is chosen, and can be read. */
+  protected readonly canImportCatalog = computed(() => {
+    const status = this.catalogs.status.hasValue() ? this.catalogs.status.value() : null;
     return status !== null && status.error === null;
   });
   /** What was last imported from: its button gets the focus back. */
@@ -168,9 +168,9 @@ export class TagTransfer {
     void this.store.open(kind);
   }
 
-  protected openCatalogue(): void {
-    if (this.canImportCatalogue()) {
-      this.open('catalogue');
+  protected openCatalog(): void {
+    if (this.canImportCatalog()) {
+      this.open('catalog');
     }
   }
 
@@ -236,12 +236,12 @@ export class TagTransfer {
     }
   }
 
-  /** Import tags…, Import from TagStudio… or Import from catalogue…, whichever was used last. */
+  /** Import tags…, Import from TagStudio… or Import from catalog…, whichever was used last. */
   private openButton(): HTMLButtonElement {
     const buttons: Readonly<Record<TagImportKind, () => ElementRef<HTMLButtonElement>>> = {
       tags: this.importButton,
       tagStudio: this.tagStudioButton,
-      catalogue: this.catalogueButton,
+      catalog: this.catalogButton,
     };
     return buttons[this.lastKind]().nativeElement;
   }

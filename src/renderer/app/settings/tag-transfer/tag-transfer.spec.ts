@@ -2,8 +2,8 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import type { DesktopBridge } from '@shared/desktop-api';
 import type {
-  CatalogueImportDetails,
-  CatalogueStatus,
+  CatalogImportDetails,
+  CatalogStatus,
   IndexStatus,
   Tag,
   TagExportRecord,
@@ -42,7 +42,7 @@ const source: TagImportSource = {
   invalid: 0,
   problems: [],
   tagStudio: null,
-  catalogue: null,
+  catalog: null,
 };
 
 /** A tags export that describes no tag, or one whose tags are all here as it describes them. */
@@ -216,7 +216,7 @@ describe('TagTransfer', () => {
     lastExport = null;
     worker.respond('getLastTagExport', () => lastExport);
     worker.respond('closeTagImport', () => undefined);
-    worker.respond('getCatalogue', () => null);
+    worker.respond('getCatalog', () => null);
     exportTags = () => Promise.resolve(null);
     openTagImport = () => Promise.resolve(null);
     openTagStudioImport = () => Promise.resolve(null);
@@ -744,7 +744,7 @@ describe('TagTransfer', () => {
       'Export tags…',
       'Import tags…',
       'Import from TagStudio…',
-      'Import from catalogue…',
+      'Import from catalog…',
       'Check again',
       'Close',
     ]);
@@ -769,7 +769,7 @@ describe('TagTransfer', () => {
       'Export tags…',
       'Import tags…',
       'Import from TagStudio…',
-      'Import from catalogue…',
+      'Import from catalog…',
       'Check again',
       'Close',
     ]);
@@ -891,7 +891,7 @@ describe('TagTransfer', () => {
       'Export tags…',
       'Import tags…',
       'Import from TagStudio…',
-      'Import from catalogue…',
+      'Import from catalog…',
       'Check again',
       'Cancel',
       'Import tags',
@@ -950,7 +950,7 @@ describe('TagTransfer', () => {
       'Export tags…',
       'Import tags…',
       'Import from TagStudio…',
-      'Import from catalogue…',
+      'Import from catalog…',
       'Check again',
       'Cancel',
       'Import tags',
@@ -973,7 +973,7 @@ describe('TagTransfer', () => {
       'Export tags…',
       'Import tags…',
       'Import from TagStudio…',
-      'Import from catalogue…',
+      'Import from catalog…',
       'Check again',
       'Close',
     ]);
@@ -993,7 +993,7 @@ describe('TagTransfer', () => {
       'Export tags…',
       'Import tags…',
       'Import from TagStudio…',
-      'Import from catalogue…',
+      'Import from catalog…',
       'Check again',
       'Close',
     ]);
@@ -1438,8 +1438,8 @@ describe('TagTransfer', () => {
     await render();
     expect(worker.callsTo('applyTagImport')).toEqual([['token-1', 2, true]]);
   });
-  describe('from a classification catalogue', () => {
-    const chosen: CatalogueStatus = {
+  describe('from a classification catalog', () => {
+    const chosen: CatalogStatus = {
       path: 'D:\\Drama\\media_catalog_5770_updated.csv',
       rows: 5_770,
       invalid: 0,
@@ -1447,9 +1447,9 @@ describe('TagTransfer', () => {
       error: null,
     };
     const NONE = { lowConfidence: false, flagged: false, unclear: false };
-    const catalogue: TagImportSource = {
+    const catalog: TagImportSource = {
       token: 'token-cat',
-      kind: 'catalogue',
+      kind: 'catalog',
       name: 'media_catalog_5770_updated.csv',
       exportedAt: '2026-10-18T12:00:00.000Z',
       platform: null,
@@ -1458,7 +1458,7 @@ describe('TagTransfer', () => {
       invalid: 0,
       problems: [],
       tagStudio: null,
-      catalogue: {
+      catalog: {
         filters: NONE,
         rows: 5_770,
         matching: { lowConfidence: 35, flagged: 757, unclear: 34 },
@@ -1472,7 +1472,7 @@ describe('TagTransfer', () => {
         ],
       },
     };
-    const cataloguePreview: TagImportPreview = {
+    const catalogPreview: TagImportPreview = {
       ...restore,
       planId: 9,
       found: { samePlace: 4_990, moved: 10, shared: 0 },
@@ -1495,10 +1495,10 @@ describe('TagTransfer', () => {
       definitions: { ...noDefinitions, created: 64, links: 45 },
     };
 
-    /** The catalogue chosen in Settings is `shown`. */
-    const choose = async (shown: CatalogueStatus | null): Promise<void> => {
-      worker.respond('getCatalogue', () => shown);
-      worker.emit('catalogueChanged', null);
+    /** The catalog chosen in Settings is `shown`. */
+    const choose = async (shown: CatalogStatus | null): Promise<void> => {
+      worker.respond('getCatalog', () => shown);
+      worker.emit('catalogChanged', null);
       await render();
     };
     const checkbox = (label: string): HTMLInputElement | undefined =>
@@ -1506,19 +1506,19 @@ describe('TagTransfer', () => {
         .find((each) => text(each) === label)
         ?.querySelector('input') ?? undefined;
 
-    it('offers to import from a catalogue once one is chosen and can be read', async () => {
-      const importButton = (): HTMLButtonElement | undefined => button('Import from catalogue…');
+    it('offers to import from a catalog once one is chosen and can be read', async () => {
+      const importButton = (): HTMLButtonElement | undefined => button('Import from catalog…');
       expect(importButton()?.getAttribute('aria-disabled')).toBe('true');
       expect(
         text(host.querySelector(`#${importButton()?.getAttribute('aria-describedby') ?? ''}`)),
       ).toBe(
-        'To import from a classification catalogue, choose one under Classification catalogue below.',
+        'To import from a classification catalog, choose one under Classification catalog below.',
       );
       importButton()?.click();
       await render();
-      expect(worker.callsTo('openCatalogueImport')).toEqual([]);
+      expect(worker.callsTo('openCatalogImport')).toEqual([]);
 
-      await choose({ ...chosen, rows: 0, error: 'Cannot read the catalogue.' });
+      await choose({ ...chosen, rows: 0, error: 'Cannot read the catalog.' });
       expect(importButton()?.getAttribute('aria-disabled')).toBe('true');
 
       await choose(chosen);
@@ -1526,22 +1526,22 @@ describe('TagTransfer', () => {
       expect(importButton()?.getAttribute('aria-describedby')).toBeNull();
     });
 
-    it('previews a catalogue in its own words, and includes other rows when asked', async () => {
+    it('previews a catalog in its own words, and includes other rows when asked', async () => {
       await choose(chosen);
-      worker.respond('openCatalogueImport', (filters) => ({
-        ...catalogue,
-        catalogue: { ...(catalogue.catalogue as CatalogueImportDetails), filters },
+      worker.respond('openCatalogImport', (filters) => ({
+        ...catalog,
+        catalog: { ...(catalog.catalog as CatalogImportDetails), filters },
       }));
-      worker.respond('planTagImport', () => cataloguePreview);
+      worker.respond('planTagImport', () => catalogPreview);
 
-      button('Import from catalogue…')?.click();
+      button('Import from catalog…')?.click();
       await render();
 
-      expect(worker.callsTo('openCatalogueImport')).toEqual([[NONE]]);
+      expect(worker.callsTo('openCatalogImport')).toEqual([[NONE]]);
       expect(worker.callsTo('planTagImport')).toEqual([['token-cat']]);
       const shown = host.querySelector('app-tag-import-preview');
       expect(text(shown?.querySelector('h3'))).toBe(
-        'Import tags from the classification catalogue “media_catalog_5770_updated.csv”?',
+        'Import tags from the classification catalog “media_catalog_5770_updated.csv”?',
       );
       expect(text(shown?.querySelector('.about'))).toBe(
         'Last changed on October 18, 2026 · 5,003 classified files · 66 tags',
@@ -1560,7 +1560,7 @@ describe('TagTransfer', () => {
       expect(shownText).toContain(
         '10 moved since they were classified, recognized by their name, size and date',
       );
-      expect(shownText).toContain('Folder of the catalogue');
+      expect(shownText).toContain('Folder of the catalog');
       expect(shownText).toContain(
         '790 format tags, on 700 files, are left out: no tag has their name. Make a tag of one, or an alias of a tag, and import again to add it.',
       );
@@ -1577,17 +1577,17 @@ describe('TagTransfer', () => {
       }
       await render();
 
-      expect(worker.callsTo('openCatalogueImport')).toEqual([
+      expect(worker.callsTo('openCatalogImport')).toEqual([
         [NONE],
         [{ ...NONE, lowConfidence: true }],
       ]);
       expect(checkbox('Include the 35 rows of low confidence')?.checked).toBe(true);
     });
 
-    it('says how an import from a catalogue ended, in its own words', async () => {
+    it('says how an import from a catalog ended, in its own words', async () => {
       await choose(chosen);
-      worker.respond('openCatalogueImport', () => catalogue);
-      worker.respond('planTagImport', () => cataloguePreview);
+      worker.respond('openCatalogImport', () => catalog);
+      worker.respond('planTagImport', () => catalogPreview);
       worker.respond('applyTagImport', () => ({
         assignments: 5_017,
         files: 5_000,
@@ -1597,7 +1597,7 @@ describe('TagTransfer', () => {
         notFound: 3,
         definitions: { created: 64, aliases: 0, links: 45, skipped: 0 },
       }));
-      button('Import from catalogue…')?.click();
+      button('Import from catalog…')?.click();
       await render();
 
       button('Import tags')?.click();
@@ -1605,10 +1605,10 @@ describe('TagTransfer', () => {
 
       const outcome = text(host.querySelector('.outcome'));
       expect(outcome).toContain(
-        '3 files of the catalogue were not found, or are not images or videos, so their tags were not imported. Import from the catalogue again',
+        '3 files of the catalog were not found, or are not images or videos, so their tags were not imported. Import from the catalog again',
       );
-      expect(outcome).toContain('import from the catalogue again to include them.');
-      expect(document.activeElement).toBe(button('Import from catalogue…'));
+      expect(outcome).toContain('import from the catalog again to include them.');
+      expect(document.activeElement).toBe(button('Import from catalog…'));
     });
   });
 
@@ -1623,7 +1623,7 @@ describe('TagTransfer', () => {
       tags: 296,
       invalid: 0,
       problems: [],
-      catalogue: null,
+      catalog: null,
       tagStudio: {
         version: 102,
         renamed: 1,
@@ -1715,7 +1715,7 @@ describe('TagTransfer', () => {
         [...(shown?.querySelectorAll('[aria-label="Not carried over"] li') ?? [])].map((item) =>
           text(item),
         ),
-      ).toEqual(['The colours of 5 tags', '3 built-in tags of TagStudio not in use, or Meta Tags']);
+      ).toEqual(['The colors of 5 tags', '3 built-in tags of TagStudio not in use, or Meta Tags']);
       expect(text(shown?.querySelector('.summary'))).toBe(
         'Importing adds 4,780 tags to 2,914 files, creates 296 new tags, and adds 61 aliases and 43 parent tags.',
       );

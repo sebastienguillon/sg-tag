@@ -69,7 +69,7 @@ type Confirmation =
  * details panel, and on the tags page.
  *
  * Escape closes it (`closed`), unless a field or a confirmation takes the key first: a field
- * holding text empties, a name being changed goes back, a confirmation is cancelled. The host puts
+ * holding text empties, a name being changed goes back, a confirmation is canceled. The host puts
  * the focus back where it was before the editor opened.
  */
 @Component({

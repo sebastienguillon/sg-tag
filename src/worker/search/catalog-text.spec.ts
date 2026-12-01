@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Catalogue, CatalogueRow } from '../catalogue/catalogue-file';
-import { CatalogueLocator } from '../catalogue/catalogue-locator';
+import type { Catalog, CatalogRow } from '../catalog/catalog-file';
+import { CatalogLocator } from '../catalog/catalog-locator';
 import { createTestLibrary, type TestLibrary } from '../testing/test-library';
-import { catalogueRowMatches } from './catalogue-text';
+import { catalogRowMatches } from './catalog-text';
 import { SearchService } from './search-service';
 
 function row(
   name: string,
   visibleContent: string,
-  transcript?: CatalogueRow['transcript'],
-): CatalogueRow {
+  transcript?: CatalogRow['transcript'],
+): CatalogRow {
   return {
     row: 2,
     path: `/library/${name}`,
@@ -30,9 +30,9 @@ function row(
   };
 }
 
-function catalogue(...rows: CatalogueRow[]): Catalogue {
+function catalog(...rows: CatalogRow[]): Catalog {
   return {
-    path: '/catalogue.csv',
+    path: '/catalog.csv',
     size: 1,
     mtimeMs: 1,
     rows,
@@ -43,11 +43,11 @@ function catalogue(...rows: CatalogueRow[]): Catalogue {
   };
 }
 
-describe('catalogue text search', () => {
+describe('catalog text search', () => {
   let library: TestLibrary;
   let service: SearchService;
   const locator = () =>
-    new CatalogueLocator({
+    new CatalogLocator({
       files: library.files,
       roots: library.roots.list(),
       caseInsensitive: false,
@@ -71,7 +71,7 @@ describe('catalogue text search', () => {
   beforeEach(() => {
     library = createTestLibrary();
     service = new SearchService(library.db, () => []);
-    service.setCatalogue(catalogue(pizza, interview), locator);
+    service.setCatalog(catalog(pizza, interview), locator);
   });
   afterEach(() => library.db.close());
 
@@ -91,21 +91,21 @@ describe('catalogue text search', () => {
     expect(search('-elephant')).toEqual([a]);
     expect(search('tag:weigh')).toEqual([]);
     expect(search('ext:jpg shield')).toEqual([]);
-    expect(catalogueRowMatches(pizza, 'riot shield')).toEqual([
+    expect(catalogRowMatches(pizza, 'riot shield')).toEqual([
       { kind: 'description', text: pizza.visibleContent },
     ]);
-    expect(catalogueRowMatches(interview, 'elephant')).toEqual([
+    expect(catalogRowMatches(interview, 'elephant')).toEqual([
       { kind: 'description', text: interview.visibleContent },
       { kind: 'transcript', ...question },
     ]);
-    expect(catalogueRowMatches(interview, '-elephant tag:weigh')).toEqual([]);
-    expect(catalogueRowMatches(interview, '\u0301')).toEqual([]);
+    expect(catalogRowMatches(interview, '-elephant tag:weigh')).toEqual([]);
+    expect(catalogRowMatches(interview, '\u0301')).toEqual([]);
   });
 
   it('filters transcript matches by their current favorite state', () => {
     const a = library.addFile('a.mp4');
     const b = library.addFile('b.mp4');
-    service.setCatalogue(catalogue(row('a.mp4', '', [question]), interview), locator);
+    service.setCatalog(catalog(row('a.mp4', '', [question]), interview), locator);
     library.files.setFavorite([a], true);
 
     expect(search('weigh')).toEqual([a, b]);
@@ -116,7 +116,7 @@ describe('catalogue text search', () => {
   it('preserves the start and end of a phrase spanning two timed segments', () => {
     const b = library.addFile('b.mp4');
     expect(search('"weigh? that’s"')).toEqual([b]);
-    expect(catalogueRowMatches(interview, '"weigh? that’s"')).toEqual([
+    expect(catalogRowMatches(interview, '"weigh? that’s"')).toEqual([
       {
         kind: 'transcript',
         startSeconds: 5.84,
@@ -130,7 +130,7 @@ describe('catalogue text search', () => {
     const actual = row('a.mp4', 'The surviving copy');
     const old = { ...pizza, path: '/library/old/a.mp4', segments: ['library', 'old', 'a.mp4'] };
     const a = library.addFile('a.mp4');
-    service.setCatalogue(catalogue(old, actual), locator, () => actual);
+    service.setCatalog(catalog(old, actual), locator, () => actual);
     expect(search('surviving')).toEqual([a]);
     expect(search('riot')).toEqual([]);
   });
@@ -143,10 +143,10 @@ describe('catalogue text search', () => {
     library.addFile('a.mp4', { size: 4 });
     expect(search('riot')).toEqual([]);
     const b = library.addFile('b.mp4', { mtimeMs: 1000 });
-    service.setCatalogue(catalogue(row('b.mp4', 'Freshly reviewed')), locator);
+    service.setCatalog(catalog(row('b.mp4', 'Freshly reviewed')), locator);
     expect(search('elephant')).toEqual([]);
     expect(search('freshly')).toEqual([b]);
-    service.setCatalogue(null, locator);
+    service.setCatalog(null, locator);
     expect(search('freshly')).toEqual([]);
   });
 });

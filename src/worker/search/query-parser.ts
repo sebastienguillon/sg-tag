@@ -126,7 +126,7 @@ function toClause(token: Token): Clause | null {
   if (key !== null && field === undefined) {
     return text(token.raw.normalize('NFC'), negated);
   }
-  // Normalised only now that the syntax is read, and a tag term later still: see `tagName`.
+  // Normalized only now that the syntax is read, and a tag term later still: see `tagName`.
   const value = field === 'tag' ? token.value : token.value.normalize('NFC');
   const trimmed = value.trim();
   if (trimmed === '') {
@@ -182,6 +182,7 @@ function keyword(value: string, negated: boolean): Clause | null {
     case 'duplicate':
     case 'duplicates':
       return { type: 'state', state: 'duplicate', negated };
+    // The British spellings too: some people type them.
     case 'favorite':
     case 'favorites':
     case 'favourite':
@@ -200,7 +201,7 @@ function text(value: string, negated: boolean): Clause | null {
  * One name of a `tag:` term, from what was typed; `null` when nothing is left of it without its
  * `=`.
  *
- * The `=` is read before the name is normalised: NFC makes one character, `≠`, of an `=` and the
+ * The `=` is read before the name is normalized: NFC makes one character, `≠`, of an `=` and the
  * combining solidus a name may start with, and the `=` would no longer be seen. It is read through
  * the characters nobody sees, as a name that starts with one of them and an `=` is refused.
  */

@@ -248,7 +248,7 @@ describe('tags export files', () => {
       // A name pasted from a "Zalgo" generator: 32 marks in a row.
       `/Volumes/Memes h${'\u0316\u0301'.repeat(16)}ello`,
       // Marks in the reverse of the order NFC puts them in, which it sorts in a time that grows
-      // as the square of their number, up to the longest path: 650 ms to normalise.
+      // as the square of their number, up to the longest path: 650 ms to normalize.
       `/${'\u0301'.repeat(16_383)}${'\u0316'.repeat(16_383)}`,
     ];
     await write([
@@ -259,7 +259,7 @@ describe('tags export files', () => {
     const normalize = vi.spyOn(String.prototype, 'normalize');
 
     expect((await read()).header.roots).toEqual(folders);
-    // Matching normalises them, through `nfcOf`.
+    // Matching normalizes them, through `nfcOf`.
     expect(normalize.mock.contexts.map(String).filter((text) => folders.includes(text))).toEqual(
       [],
     );
@@ -269,7 +269,7 @@ describe('tags export files', () => {
     await expect(read()).rejects.toThrow(NOT_AN_EXPORT);
   });
 
-  it('normalises a path unless it has a longer run of combining marks than a name holds', () => {
+  it('normalizes a path unless it has a longer run of combining marks than a name holds', () => {
     // Out of the order NFC puts them in.
     const marks = (count: number): string =>
       `${'\u0301'.repeat(Math.ceil(count / 2))}${'\u0316'.repeat(Math.floor(count / 2))}`;
@@ -310,7 +310,7 @@ describe('tags export files', () => {
 
   // About 2.5 s alone, but over 5 s while the other test files run alongside: past the default
   // timeout, it would fail, and its read would go on into the next test, which uses the same file.
-  it('reads a header and a line at their limits, made slow to normalise, a little at a time', async () => {
+  it('reads a header and a line at their limits, made slow to normalize, a little at a time', async () => {
     // Library folders at the longest path, of marks NFC would take 650 ms each to sort, as many as
     // the longest header holds.
     const roots: string[] = [];
@@ -334,9 +334,9 @@ describe('tags export files', () => {
     const parse = vi.spyOn(JSON, 'parse');
 
     const parsed = await read();
-    // None normalised whole: a segment of `rel` takes well under a millisecond.
-    const normalised = normalize.mock.contexts.map((text) => String(text).length);
-    expect(Math.max(...normalised)).toBe(765);
+    // None normalized whole: a segment of `rel` takes well under a millisecond.
+    const normalized = normalize.mock.contexts.map((text) => String(text).length);
+    expect(Math.max(...normalized)).toBe(765);
     // Each line parsed once.
     expect(parse).toHaveBeenCalledTimes(3);
     expect(parsed.header.roots).toEqual(roots);
@@ -503,7 +503,7 @@ describe('tags export files', () => {
 
   it('accepts a BOM and CRLF, and ignores blank lines and unknown keys', async () => {
     await write(
-      [`\uFEFF${header({ comment: 'hi' })}`, '', entry({ colour: 'red' }), '   ', trailer(1), ''],
+      [`\uFEFF${header({ comment: 'hi' })}`, '', entry({ color: 'red' }), '   ', trailer(1), ''],
       '\r\n',
     );
 
@@ -728,7 +728,7 @@ describe('tags export files', () => {
     expect(parsed.problems).toEqual(['Line 3: invalid path.', 'Line 4: invalid path.']);
   });
 
-  it('lets the event loop run while it normalises the segments of one long path', async () => {
+  it('lets the event loop run while it normalizes the segments of one long path', async () => {
     const segments = Array.from({ length: 100 }, (_, index) => `E\u0301te\u0301 ${index}`);
     await exportOf(entry({ rel: segments.join('/') }));
     // Each look at the clock takes 1 ms, so a slice is spent every few segments.
@@ -739,13 +739,13 @@ describe('tags export files', () => {
 
     const parsed = await read();
     const named = new Set(segments);
-    const normalised = normalize.mock.invocationCallOrder.filter((_, at) =>
+    const normalized = normalize.mock.invocationCallOrder.filter((_, at) =>
       named.has(String(normalize.mock.contexts[at])),
     );
-    expect(normalised).toHaveLength(100);
+    expect(normalized).toHaveLength(100);
     expect(parsed.entries[0]?.segments).toEqual(segments.map((each) => each.normalize('NFC')));
-    const first = Math.min(...normalised);
-    const last = Math.max(...normalised);
+    const first = Math.min(...normalized);
+    const last = Math.max(...normalized);
     // Several times between the first segment and the last.
     expect(
       slices.mock.invocationCallOrder.filter((order) => order > first && order < last).length,
@@ -912,7 +912,7 @@ describe('tags export files', () => {
     expect(parsed.tags.size).toBe(3 + 1_000 + 1);
   });
 
-  it('leaves out, without normalising it, a tag of more than 30 combining marks in a row', async () => {
+  it('leaves out, without normalizing it, a tag of more than 30 combining marks in a row', async () => {
     // Marks in the reverse of the order NFC puts them in, which it sorts in a time that grows as
     // the square of their number: 1,000 such tags held the worker for a second.
     const reversed = `a${'\u0301'.repeat(512)}${'\u0316'.repeat(511)}`;
@@ -934,8 +934,8 @@ describe('tags export files', () => {
     expect(normalize.mock.contexts.filter((text) => longRun.test(String(text)))).toEqual([]);
   });
 
-  it('lets the event loop run while it normalises the tags of one long line', async () => {
-    // Capitals tell a tag from its key, which is normalised too.
+  it('lets the event loop run while it normalizes the tags of one long line', async () => {
+    // Capitals tell a tag from its key, which is normalized too.
     const tags = Array.from({ length: 100 }, (_, index) => `Tag ${index}`);
     await exportOf(entry({ tags }));
     // Each look at the clock takes 1 ms, so a slice is spent every few tags.
@@ -946,12 +946,12 @@ describe('tags export files', () => {
 
     await read();
     const named = new Set(tags);
-    const normalised = normalize.mock.invocationCallOrder.filter((_, at) =>
+    const normalized = normalize.mock.invocationCallOrder.filter((_, at) =>
       named.has(String(normalize.mock.contexts[at])),
     );
-    expect(normalised).toHaveLength(100);
-    const first = Math.min(...normalised);
-    const last = Math.max(...normalised);
+    expect(normalized).toHaveLength(100);
+    const first = Math.min(...normalized);
+    const last = Math.max(...normalized);
     // Several times between the first tag of the line and its last.
     expect(
       slices.mock.invocationCallOrder.filter((order) => order > first && order < last).length,

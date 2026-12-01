@@ -1,5 +1,5 @@
-/* Design tokens. Backgrounds match the BrowserWindow colours (no flash on open). */
-/* Text colours meet WCAG AA (4.5:1) on --bg, --surface and --chrome-bg, in both schemes. */
+/* Design tokens. Backgrounds match the BrowserWindow colors (no flash on open). */
+/* Text colors meet WCAG AA (4.5:1) on --bg, --surface and --chrome-bg, in both schemes. */
 :root {
   color-scheme: light dark;
 

@@ -89,7 +89,7 @@ export class LibraryStore {
         this.search({ query, sort: this.preferences.sort() });
       }
     });
-    this.worker.on('catalogueChanged', () => {
+    this.worker.on('catalogChanged', () => {
       const query = this.query();
       if (holdsFreeText(query)) {
         this.search({ query, sort: this.preferences.sort() });

@@ -36,7 +36,7 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
   let exportFolder: string | undefined;
   let importFile: string | undefined;
   let tagStudioFolder: string | undefined;
-  let catalogueFile: string | undefined;
+  let catalogFile: string | undefined;
 
   ipcMain.on(IpcChannel.requestWorkerPort, (event) => {
     if (trusted(event)) {
@@ -160,16 +160,16 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
     return source;
   });
 
-  ipcMain.handle(IpcChannel.chooseCatalogue, async (event) => {
+  ipcMain.handle(IpcChannel.chooseCatalog, async (event) => {
     if (!trusted(event)) {
       return null;
     }
     const options: Electron.OpenDialogOptions = {
-      title: 'Choose a classification catalogue',
+      title: 'Choose a classification catalog',
       buttonLabel: 'Choose',
-      defaultPath: catalogueFile ?? app.getPath('documents'),
+      defaultPath: catalogFile ?? app.getPath('documents'),
       filters: [
-        { name: 'Classification catalogues', extensions: ['csv'] },
+        { name: 'Classification catalogs', extensions: ['csv'] },
         { name: 'All files', extensions: ['*'] },
       ],
       properties: ['openFile'],
@@ -183,8 +183,8 @@ export function registerIpc(worker: WorkerHost, trustedOrigin: string, dataDir: 
       return null;
     }
     // Next time, the dialog opens where this one was: a newer checkpoint sits beside it.
-    catalogueFile = filePath;
-    return worker.call('openCatalogue', filePath);
+    catalogFile = filePath;
+    return worker.call('openCatalog', filePath);
   });
 
   ipcMain.handle(IpcChannel.latestFfmpegRelease, (event) => {

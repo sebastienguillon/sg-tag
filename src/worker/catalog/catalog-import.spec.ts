@@ -1,14 +1,14 @@
-import type { CatalogueFilters } from '@shared/model';
+import type { CatalogFilters } from '@shared/model';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TestLibrary } from '../testing/test-library';
 import { createTestLibrary } from '../testing/test-library';
-import type { Catalogue, CatalogueRow } from './catalogue-file';
-import { catalogueImport, UNCLEAR_CATEGORY } from './catalogue-import';
+import type { Catalog, CatalogRow } from './catalog-file';
+import { catalogImport, UNCLEAR_CATEGORY } from './catalog-import';
 
-const NONE: CatalogueFilters = { lowConfidence: false, flagged: false, unclear: false };
+const NONE: CatalogFilters = { lowConfidence: false, flagged: false, unclear: false };
 
 /** A row for the file at `path`, of an animal photo by default. */
-function row(path: string, fields: Partial<CatalogueRow> = {}): CatalogueRow {
+function row(path: string, fields: Partial<CatalogRow> = {}): CatalogRow {
   return {
     row: 2,
     path,
@@ -29,7 +29,7 @@ function row(path: string, fields: Partial<CatalogueRow> = {}): CatalogueRow {
   };
 }
 
-function catalogueOf(rows: readonly CatalogueRow[]): Catalogue {
+function catalogOf(rows: readonly CatalogRow[]): Catalog {
   return {
     path: '/reports/media_catalog.csv',
     size: 100,
@@ -42,7 +42,7 @@ function catalogueOf(rows: readonly CatalogueRow[]): Catalogue {
   };
 }
 
-describe('catalogueImport', () => {
+describe('catalogImport', () => {
   let library: TestLibrary;
 
   beforeEach(() => {
@@ -50,8 +50,8 @@ describe('catalogueImport', () => {
   });
 
   it('gives each file its subcategory, below its category, in the deepest folder of all', () => {
-    const { parsed, places } = catalogueImport(
-      catalogueOf([
+    const { parsed, places } = catalogImport(
+      catalogOf([
         row('/media/2026/a.jpg'),
         row('/media/2026/trips/b.jpg', { category: 'Sports', subcategory: 'Fitness' }),
         row('/media/2026/c.jpg', { size: null, mtimeMs: null }),
@@ -97,15 +97,15 @@ describe('catalogueImport', () => {
   });
 
   it('leaves out rows of low confidence, flagged, or of unclear subject, unless included', () => {
-    const catalogue = catalogueOf([
+    const catalog = catalogOf([
       row('/media/a.jpg'),
       row('/media/b.jpg', { confidence: 'Low' }),
       row('/media/c.jpg', { flagged: true }),
       row('/media/d.jpg', { flagged: true, confidence: 'low' }),
       row('/media/e.jpg', { category: UNCLEAR_CATEGORY, subcategory: 'Unclear' }),
     ]);
-    const kept = (filters: CatalogueFilters): string[] =>
-      catalogueImport(catalogue, filters, library.tags, 'linux').parsed.entries.map(
+    const kept = (filters: CatalogFilters): string[] =>
+      catalogImport(catalog, filters, library.tags, 'linux').parsed.entries.map(
         (entry) => entry.path ?? '',
       );
 
@@ -119,7 +119,7 @@ describe('catalogueImport', () => {
     ]);
     expect(kept({ ...NONE, unclear: true })).toEqual(['/media/a.jpg', '/media/e.jpg']);
 
-    const { details } = catalogueImport(catalogue, NONE, library.tags, 'linux');
+    const { details } = catalogImport(catalog, NONE, library.tags, 'linux');
     expect(details).toMatchObject({
       filters: NONE,
       rows: 5,
@@ -132,8 +132,8 @@ describe('catalogueImport', () => {
   it('gives files only the format tags a tag has, or that the import makes, and lists the others', () => {
     library.addTag('Selfies', { aliases: ['selfie'] });
     library.addTag('Crowd');
-    const { parsed, formats, details } = catalogueImport(
-      catalogueOf([
+    const { parsed, formats, details } = catalogImport(
+      catalogOf([
         row('/media/a.jpg', { formats: ['selfie', 'phone video', 'crowd'] }),
         row('/media/b.jpg', { formats: ['phone video', 'Fitness', 'subtitles'] }),
         row('/media/c.jpg', { category: 'Sports', subcategory: 'Fitness', formats: ['night'] }),
@@ -168,8 +168,8 @@ describe('catalogueImport', () => {
   });
 
   it('writes the folder of Windows paths as Windows does, and none when no row is kept', () => {
-    const windows = (rows: readonly CatalogueRow[]) =>
-      catalogueImport(catalogueOf(rows), NONE, library.tags, 'win32').parsed.header.roots;
+    const windows = (rows: readonly CatalogRow[]) =>
+      catalogImport(catalogOf(rows), NONE, library.tags, 'win32').parsed.header.roots;
     const at = (...segments: string[]) => row('', { path: segments.join('\\'), segments });
 
     expect(windows([at('D:', 'Drama', 'a.jpg'), at('D:', 'Drama', 'x', 'b.jpg')])).toEqual([

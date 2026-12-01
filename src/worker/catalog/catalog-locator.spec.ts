@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TestLibrary } from '../testing/test-library';
 import { createTestLibrary } from '../testing/test-library';
-import type { CataloguePlace } from './catalogue-locator';
-import { CatalogueLocator } from './catalogue-locator';
+import type { CatalogPlace } from './catalog-locator';
+import { CatalogLocator } from './catalog-locator';
 
-describe('CatalogueLocator', () => {
+describe('CatalogLocator', () => {
   let library: TestLibrary;
 
   /** The outcome for a file at `path`, in short: `samePlace 3`, `notFound folder`. */
   const locate = (
     path: string,
-    known: Partial<Pick<CataloguePlace, 'size' | 'mtimeMs'>> = {},
+    known: Partial<Pick<CatalogPlace, 'size' | 'mtimeMs'>> = {},
     caseInsensitive = true,
   ): string => {
-    const locator = new CatalogueLocator({
+    const locator = new CatalogLocator({
       files: library.files,
       roots: library.roots.list(),
       caseInsensitive,
@@ -49,7 +49,7 @@ describe('CatalogueLocator', () => {
     );
   });
 
-  it('finds a file at its path whatever its size and date when the catalogue gives neither', () => {
+  it('finds a file at its path whatever its size and date when the catalog gives neither', () => {
     const photo = library.addFile('a.jpg', { size: 10, mtimeMs: 5_000 });
 
     expect(locate('/library/a.jpg')).toBe(`samePlace ${String(photo)}`);

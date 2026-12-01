@@ -1682,8 +1682,8 @@ describe.each([true, false])(
       ]);
     });
 
-    it('normalises the path of each exported library folder once, however many library folders here', async () => {
-      // A crafted tags export may name folders that take long to normalise.
+    it('normalizes the path of each exported library folder once, however many library folders here', async () => {
+      // A crafted tags export may name folders that take long to normalize.
       for (let index = 0; index < 20; index++) {
         library.roots.insert(`/Volumes/Disk ${index}`);
       }

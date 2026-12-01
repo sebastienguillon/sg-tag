@@ -319,7 +319,7 @@ describe('SearchService, searching tags', () => {
       '\u200EParis (Texas)\u200F',
       // A Persian word whose letters a zero-width non-joiner shapes.
       '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645',
-      // A heart drawn in colour, and a family: three people held together by zero-width joiners.
+      // A heart drawn in color, and a family: three people held together by zero-width joiners.
       '\u2764\uFE0F',
       '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}',
       england,
@@ -334,7 +334,7 @@ describe('SearchService, searching tags', () => {
       expect(found(tagTerm(name)), tagTerm(name)).toEqual([name]);
       expect(found(tagTerm(name, true)), tagTerm(name, true)).toEqual([name]);
     }
-    // The heart as text is the heart in colour; a black flag alone is neither flag.
+    // The heart as text is the heart in color; a black flag alone is neither flag.
     expect(found('tag:\u2764')).toEqual(['\u2764\uFE0F']);
     expect(found('tag:\u{1F3F4}')).toEqual([]);
   });

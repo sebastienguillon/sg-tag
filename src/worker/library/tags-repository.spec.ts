@@ -261,7 +261,7 @@ describe('TagsRepository', () => {
     // A Persian word whose letters a zero-width non-joiner shapes, and the same word without it.
     const shaped = '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645';
     const plain = '\u0645\u06CC\u062E\u0648\u0627\u0647\u0645';
-    // A heart drawn in colour, which a variation selector asks for.
+    // A heart drawn in color, which a variation selector asks for.
     tags.addToFiles([a], ['Pa\u00ADris', shaped, '\u2764\uFE0F']);
 
     expect(

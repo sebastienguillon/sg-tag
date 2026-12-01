@@ -313,8 +313,8 @@ class Matching {
 
   /**
    * Finds the library folder here at the path of each exported one, and the segments of the
-   * exported paths. Each path is normalised once, through `nfcOf`: a library folder of a tags export
-   * with a run of more combining marks than a name holds would take long to normalise, so it is
+   * exported paths. Each path is normalized once, through `nfcOf`: a library folder of a tags export
+   * with a run of more combining marks than a name holds would take long to normalize, so it is
    * compared as written, and names no folder here.
    */
   private async findSameRoots(): Promise<void> {

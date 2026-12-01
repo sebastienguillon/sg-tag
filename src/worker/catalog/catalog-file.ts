@@ -9,14 +9,14 @@ import { Slicer } from '../tag-transfer/slices';
 import { MAX_TAGS } from '../tag-transfer/tag-file';
 import { rewrite } from '../tag-transfer/tagstudio-library';
 import { eachCsvRecord } from './csv';
-import { CatalogueError, joinTranscripts, manifestBindsTranscripts } from './catalogue-transcripts';
-import type { TranscriptSegment } from './catalogue-transcripts';
-export { CatalogueError } from './catalogue-transcripts';
+import { CatalogError, joinTranscripts, manifestBindsTranscripts } from './catalog-transcripts';
+import type { TranscriptSegment } from './catalog-transcripts';
+export { CatalogError } from './catalog-transcripts';
 
-/** Largest catalogue read: the one it was made for is 7.6 MB, for 5,770 files. */
-export const MAX_CATALOGUE_BYTES = 256 * 1024 * 1024;
+/** Largest catalog read: the one it was made for is 7.6 MB, for 5,770 files. */
+export const MAX_CATALOG_BYTES = 256 * 1024 * 1024;
 /** Rows read, at most. */
-export const MAX_CATALOGUE_ROWS = 1_000_000;
+export const MAX_CATALOG_ROWS = 1_000_000;
 /** Longest field of a row read, in UTF-16 units: the longest path Windows allows. */
 export const MAX_FIELD_UNITS = 32_767;
 const MAX_PROBLEMS = 5;
@@ -49,25 +49,25 @@ const REQUIRED: readonly Column[] = ['path', 'category', 'subcategory'];
 const REWRITTEN: ReadonlySet<TagNameProblem> = new Set(['comma', 'quote', 'equals', 'control']);
 
 const CANNOT_READ = 'Cannot read this file.';
-const TOO_LARGE = 'This catalogue is too large to be read.';
-const NOT_TEXT = 'This file is not a classification catalogue: it is not text in UTF-8.';
-const TOO_MANY_ROWS = 'This catalogue has too many rows to be read.';
-const NO_ROW = 'This catalogue lists no file that can be read.';
+const TOO_LARGE = 'This catalog is too large to be read.';
+const NOT_TEXT = 'This file is not a classification catalog: it is not text in UTF-8.';
+const TOO_MANY_ROWS = 'This catalog has too many rows to be read.';
+const NO_ROW = 'This catalog lists no file that can be read.';
 
-/** A row of a classification catalogue, checked: one file and what the catalogue says of it. */
-export interface CatalogueRow {
+/** A row of a classification catalog, checked: one file and what the catalog says of it. */
+export interface CatalogRow {
   /** The optional v1 join key, including the identity before rounding the date for the index. */
   readonly speech?: { readonly id: string; readonly status: string; readonly mtimeNs: string };
   readonly transcript?: readonly TranscriptSegment[];
   /** Its number as a spreadsheet shows it, the header being row 1. */
   readonly row: number;
-  /** As the catalogue writes it: an absolute path on this computer. */
+  /** As the catalog writes it: an absolute path on this computer. */
   readonly path: string;
   /** The segments of `path`, NFC. */
   readonly segments: readonly string[];
-  /** In bytes; `null` when the catalogue does not say. */
+  /** In bytes; `null` when the catalog does not say. */
   readonly size: number | null;
-  /** Modification time in milliseconds; `null` when the catalogue does not say. */
+  /** Modification time in milliseconds; `null` when the catalog does not say. */
   readonly mtimeMs: number | null;
   /** Tag names (`normalizeTagName`). */
   readonly category: string;
@@ -77,7 +77,7 @@ export interface CatalogueRow {
   readonly confidence: string | null;
   /** Further review is needed: `Needs further review` is `True`, or gives reasons. */
   readonly flagged: boolean;
-  /** Why, when the catalogue says: `["place not stated"]`. */
+  /** Why, when the catalog says: `["place not stated"]`. */
   readonly reviewReasons: readonly string[];
   readonly reviewStatus: string | null;
   readonly topic: string | null;
@@ -85,16 +85,16 @@ export interface CatalogueRow {
   readonly reviewNotes: string | null;
 }
 
-/** A classification catalogue, read. */
-export interface Catalogue {
+/** A classification catalog, read. */
+export interface Catalog {
   readonly path: string;
   /** Of the file when it was read, to tell whether it changed since. */
   readonly size: number;
   readonly mtimeMs: number;
   /** The two fixed sibling files, watched even when missing. Absent for a standalone CSV. */
-  readonly companions?: CatalogueCompanions;
+  readonly companions?: CatalogCompanions;
   /** In the order of the file, each path once. */
-  readonly rows: readonly CatalogueRow[];
+  readonly rows: readonly CatalogRow[];
   /** Rows left out because they could not be read. */
   readonly invalid: number;
   readonly problems: readonly string[];
@@ -104,41 +104,41 @@ export interface Catalogue {
   readonly leftOut: number;
 }
 
-export interface CatalogueReadOptions {
+export interface CatalogReadOptions {
   readonly signal?: AbortSignal;
   /** `process.platform` by default; tests pass another to read paths as it writes them. */
   readonly platform?: string;
 }
 
 /**
- * Reads the classification catalogue at `filePath`, a CSV file written by the `media-understanding`
- * skill, keeping only the columns used (`COLUMNS`). Throws a `CatalogueError`, saying why, when it
+ * Reads the classification catalog at `filePath`, a CSV file written by the `media-understanding`
+ * skill, keeping only the columns used (`COLUMNS`). Throws a `CatalogError`, saying why, when it
  * cannot be used: too large, not UTF-8, without one of the required columns, or without a row
  * that can be read. A row that cannot be read is left out and counted.
  *
  * Reads and parses a slice at a time, so that the indexer keeps answering. The file is only read:
  * the paths it lists are never opened, and none of its text is run.
  */
-export async function readCatalogue(
+export async function readCatalog(
   filePath: string,
-  options: CatalogueReadOptions = {},
-): Promise<Catalogue> {
+  options: CatalogReadOptions = {},
+): Promise<Catalog> {
   const standard = basename(filePath) === 'media_catalogue.csv';
   const csv = await readText(filePath, options.signal, standard);
-  const parsed = await parseCatalogue(csv.text, options);
-  const catalogue = { path: filePath, size: csv.size, mtimeMs: csv.mtimeMs, ...parsed };
+  const parsed = await parseCatalog(csv.text, options);
+  const catalog = { path: filePath, size: csv.size, mtimeMs: csv.mtimeMs, ...parsed };
   if (!standard || !parsed.rows.some((row) => row.speech !== undefined)) {
-    return catalogue;
+    return catalog;
   }
   const companions = await companionStamp(filePath);
   options.signal?.throwIfAborted();
   if (companions.transcript === null) {
-    return { ...catalogue, companions };
+    return { ...catalog, companions };
   }
   const sibling = (name: string, hash = false) =>
     readText(join(dirname(filePath), name), options.signal, hash).catch((error: unknown) => {
-      const message = error instanceof CatalogueError ? error.message : CANNOT_READ;
-      throw new CatalogueError(`${name}: ${message}`, { cause: error });
+      const message = error instanceof CatalogError ? error.message : CANNOT_READ;
+      throw new CatalogError(`${name}: ${message}`, { cause: error });
     });
   try {
     const sidecar = await sibling('transcripts.jsonl', true);
@@ -148,41 +148,41 @@ export async function readCatalogue(
       bound = manifestBindsTranscripts(manifest.text, csv.sha256, sidecar.sha256);
     }
     const rows = await joinTranscripts(
-      catalogue.rows,
+      catalog.rows,
       sidecar.text,
       bound,
       options.platform ?? process.platform,
       options.signal,
     );
     if (!sameCompanions(companions, await companionStamp(filePath))) {
-      throw new CatalogueError('The transcript files changed while they were being read.');
+      throw new CatalogError('The transcript files changed while they were being read.');
     }
     options.signal?.throwIfAborted();
-    return { ...catalogue, rows, companions };
+    return { ...catalog, rows, companions };
   } catch (error) {
     options.signal?.throwIfAborted();
-    if (!(error instanceof CatalogueError)) {
+    if (!(error instanceof CatalogError)) {
       throw error;
     }
     return {
-      ...catalogue,
+      ...catalog,
       companions,
-      problems: [...catalogue.problems, `Transcript search unavailable. ${error.message}`],
+      problems: [...catalog.problems, `Transcript search unavailable. ${error.message}`],
     };
   }
 }
 
-export interface CatalogueCompanions {
+export interface CatalogCompanions {
   readonly transcript: string | null;
   readonly manifest: string | null;
 }
 
-export function sameCompanions(a: CatalogueCompanions, b: CatalogueCompanions): boolean {
+export function sameCompanions(a: CatalogCompanions, b: CatalogCompanions): boolean {
   return a.transcript === b.transcript && a.manifest === b.manifest;
 }
 
 /** Change detection for the two known siblings; never use a path supplied by a JSON record. */
-export async function companionStamp(filePath: string): Promise<CatalogueCompanions> {
+export async function companionStamp(filePath: string): Promise<CatalogCompanions> {
   const stamp = async (name: string): Promise<string | null> => {
     try {
       const info = await stat(join(dirname(filePath), name));
@@ -208,15 +208,15 @@ async function readText(
   hash = false,
 ): Promise<{ text: string; size: number; mtimeMs: number; sha256: string | null }> {
   const handle = await open(filePath, 'r').catch((error: unknown) => {
-    throw new CatalogueError(CANNOT_READ, { cause: error });
+    throw new CatalogError(CANNOT_READ, { cause: error });
   });
   try {
     const info = await handle.stat();
     if (!info.isFile()) {
-      throw new CatalogueError(CANNOT_READ);
+      throw new CatalogError(CANNOT_READ);
     }
-    if (info.size > MAX_CATALOGUE_BYTES) {
-      throw new CatalogueError(TOO_LARGE);
+    if (info.size > MAX_CATALOG_BYTES) {
+      throw new CatalogError(TOO_LARGE);
     }
     // `fatal`: a byte that is not UTF-8 refuses the file rather than turn into a replacement
     // character. A byte order mark at the start is dropped.
@@ -233,8 +233,8 @@ async function readText(
       }
       total += bytesRead;
       // It may have grown since `stat`.
-      if (total > MAX_CATALOGUE_BYTES) {
-        throw new CatalogueError(TOO_LARGE);
+      if (total > MAX_CATALOG_BYTES) {
+        throw new CatalogError(TOO_LARGE);
       }
       const chunk = buffer.subarray(0, bytesRead);
       digest?.update(chunk);
@@ -251,9 +251,7 @@ async function readText(
     if (signal?.aborted === true) {
       throw signal.reason;
     }
-    throw error instanceof CatalogueError
-      ? error
-      : new CatalogueError(CANNOT_READ, { cause: error });
+    throw error instanceof CatalogError ? error : new CatalogError(CANNOT_READ, { cause: error });
   } finally {
     await handle.close();
   }
@@ -263,18 +261,18 @@ function decodeChunk(decoder: TextDecoder, bytes: Uint8Array, stream: boolean): 
   try {
     return decoder.decode(bytes, { stream });
   } catch (error) {
-    throw new CatalogueError(NOT_TEXT, { cause: error });
+    throw new CatalogError(NOT_TEXT, { cause: error });
   }
 }
 
 /**
- * The rows of `text`, the content of a classification catalogue, as `readCatalogue` reads them.
- * Throws a `CatalogueError` as it does.
+ * The rows of `text`, the content of a classification catalog, as `readCatalog` reads them.
+ * Throws a `CatalogError` as it does.
  */
-export async function parseCatalogue(
+export async function parseCatalog(
   text: string,
-  options: CatalogueReadOptions = {},
-): Promise<Omit<Catalogue, 'path' | 'size' | 'mtimeMs'>> {
+  options: CatalogReadOptions = {},
+): Promise<Omit<Catalog, 'path' | 'size' | 'mtimeMs'>> {
   const reader = new RowReader(options.platform ?? process.platform);
   await eachCsvRecord(
     // A byte order mark, when the text did not come through `readText`.
@@ -293,7 +291,7 @@ class RowReader {
   private columns: Readonly<Record<Column, number>> | null = null;
   /** The indexes of `columns` the header has. */
   private used: readonly number[] = [];
-  private readonly rows: CatalogueRow[] = [];
+  private readonly rows: CatalogRow[] = [];
   private readonly paths = new Set<string>();
   /** Each label as written, made a tag name once: thousands of rows share a few dozen. */
   private readonly labels = new Map<string, Label | null>();
@@ -314,8 +312,8 @@ class RowReader {
         .map(([, index]) => index);
       return;
     }
-    if (this.rows.length + this.invalid >= MAX_CATALOGUE_ROWS) {
-      throw new CatalogueError(TOO_MANY_ROWS);
+    if (this.rows.length + this.invalid >= MAX_CATALOG_ROWS) {
+      throw new CatalogError(TOO_MANY_ROWS);
     }
     // Only those read: other columns may hold long evidence (JSON of what was seen and heard).
     if (this.used.some((index) => (fields[index]?.length ?? 0) > MAX_FIELD_UNITS)) {
@@ -372,11 +370,9 @@ class RowReader {
     });
   }
 
-  result(): Omit<Catalogue, 'path' | 'size' | 'mtimeMs'> {
+  result(): Omit<Catalog, 'path' | 'size' | 'mtimeMs'> {
     if (this.columns === null || this.rows.length === 0) {
-      throw new CatalogueError(
-        this.columns === null ? missingColumn(REQUIRED[0] as Column) : NO_ROW,
-      );
+      throw new CatalogError(this.columns === null ? missingColumn(REQUIRED[0] as Column) : NO_ROW);
     }
     return {
       rows: this.rows,
@@ -425,7 +421,7 @@ class RowReader {
   }
 
   /**
-   * The format tags of `input`, each once, none of `subject`. A catalogue writes them as a JSON
+   * The format tags of `input`, each once, none of `subject`. A catalog writes them as a JSON
    * list (`["phone video", "selfie"]`) or separated by `;` (`phone video; selfie`); text in square
    * brackets that is no list (`[withheld: handling limit]`) gives none.
    */
@@ -463,7 +459,7 @@ class RowReader {
   }
 }
 
-/** A label of the catalogue as a tag name. */
+/** A label of the catalog as a tag name. */
 interface Label {
   readonly name: string;
   /** It held what a name cannot, and was rewritten. */
@@ -494,17 +490,17 @@ function columnsOf(header: readonly string[]): Record<Column, number> {
   ) as Record<Column, number>;
   const missing = REQUIRED.find((column) => columns[column] === -1);
   if (missing !== undefined) {
-    throw new CatalogueError(missingColumn(missing));
+    throw new CatalogError(missingColumn(missing));
   }
   return columns;
 }
 
 function missingColumn(column: Column): string {
-  return `This file is not a classification catalogue: it has no “${COLUMNS[column]}” column.`;
+  return `This file is not a classification catalog: it has no “${COLUMNS[column]}” column.`;
 }
 
 /**
- * Why `written` is no path that can be read. A catalogue withholds the path of a file it restricts
+ * Why `written` is no path that can be read. A catalog withholds the path of a file it restricts
  * (`[withheld: retained processing restriction]`).
  */
 function pathProblem(written: string): string {
@@ -512,7 +508,7 @@ function pathProblem(written: string): string {
     return 'no source path';
   }
   return written.startsWith('[') && written.endsWith(']')
-    ? 'the catalogue withholds its source path'
+    ? 'the catalog withholds its source path'
     : 'its source path cannot be read';
 }
 
@@ -538,7 +534,7 @@ function listOf(text: string): string[] | null {
 }
 
 /**
- * What `Needs further review` says, as a catalogue writes it: `True` or `False`, or the reasons
+ * What `Needs further review` says, as a catalog writes it: `True` or `False`, or the reasons
  * further review is needed, as a JSON list (`[]` for none) or as text.
  */
 function reviewOf(text: string): { flagged: boolean; reasons: string[] } {

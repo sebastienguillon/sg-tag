@@ -1,7 +1,7 @@
 import { computed, effect, inject, Injectable, resource, signal, untracked } from '@angular/core';
 import { createLogger } from '@shared/log';
 import type {
-  CatalogueFilters,
+  CatalogFilters,
   TagExportResult,
   TagImportKind,
   TagImportPreview,
@@ -24,7 +24,7 @@ export type ImportState =
   | { readonly step: 'idle' }
   /**
    * Dialog open, then reading the chosen tags export or TagStudio library; for a classification
-   * catalogue, opening the one chosen in Settings.
+   * catalog, opening the one chosen in Settings.
    */
   | { readonly step: 'opening'; readonly kind: TagImportKind }
   | { readonly step: 'planning'; readonly source: TagImportSource }
@@ -62,11 +62,11 @@ const EXPORT_RESTARTED = 'The indexer restarted during the export. Try again.';
 const IMPORT_RESTARTED: Readonly<Record<TagImportKind, string>> = {
   tags: 'The indexer restarted. Open the tags export again.',
   tagStudio: 'The indexer restarted. Import from TagStudio again.',
-  catalogue: 'The indexer restarted. Import from the catalogue again.',
+  catalog: 'The indexer restarted. Import from the catalog again.',
 };
 
-/** The rows of a classification catalogue an import includes at first: none of those it may leave out. */
-const DEFAULT_FILTERS: CatalogueFilters = { lowConfidence: false, flagged: false, unclear: false };
+/** The rows of a classification catalog an import includes at first: none of those it may leave out. */
+const DEFAULT_FILTERS: CatalogFilters = { lowConfidence: false, flagged: false, unclear: false };
 
 /** The indexer holds no tags export of this token any more: checking again cannot work. */
 const NOT_OPEN = 'This tags export is no longer open: choose it again.';
@@ -154,8 +154,8 @@ export class TagTransferStore {
   );
   /** The import includes the changed files: yes in each new preview, until left out. */
   readonly includeChanged = signal(true);
-  /** The rows of a classification catalogue that its import includes besides the others. */
-  readonly catalogueFilters = signal(DEFAULT_FILTERS);
+  /** The rows of a classification catalog that its import includes besides the others. */
+  readonly catalogFilters = signal(DEFAULT_FILTERS);
   /** What the indexer is doing for the export or import, as it reports it. */
   readonly progress = computed(() => this.library.status()?.tagTransfer ?? null);
   /** The latest tags export saved from this library. */
@@ -247,8 +247,8 @@ export class TagTransferStore {
 
   /**
    * Asks for a tags export, or for the folder of a TagStudio library (`kind`), then previews
-   * importing it; a classification catalogue is the one chosen in Settings, its rows filtered as
-   * `catalogueFilters` says.
+   * importing it; a classification catalog is the one chosen in Settings, its rows filtered as
+   * `catalogFilters` says.
    */
   async open(kind: TagImportKind = 'tags'): Promise<void> {
     if (this.busy()) {
@@ -295,12 +295,12 @@ export class TagTransferStore {
 
   /**
    * Asks for what to import from, of `kind`, and reads it; `null` when the dialog is canceled. A
-   * classification catalogue is the one chosen in Settings: no dialog.
+   * classification catalog is the one chosen in Settings: no dialog.
    */
   private openSource(kind: TagImportKind): Promise<TagImportSource | null> {
     switch (kind) {
-      case 'catalogue':
-        return this.worker.call('openCatalogueImport', this.catalogueFilters());
+      case 'catalog':
+        return this.worker.call('openCatalogImport', this.catalogFilters());
       case 'tagStudio':
         return this.desktop.openTagStudioImport();
       case 'tags':
@@ -309,18 +309,18 @@ export class TagTransferStore {
   }
 
   /**
-   * Includes other rows of the classification catalogue being previewed: it is opened again with
+   * Includes other rows of the classification catalog being previewed: it is opened again with
    * them, and previewed again.
    */
-  async filterCatalogue(filters: CatalogueFilters): Promise<void> {
-    this.catalogueFilters.set(filters);
+  async filterCatalog(filters: CatalogFilters): Promise<void> {
+    this.catalogFilters.set(filters);
     const state = this.importing();
     if (
       (state.step === 'preview' || state.step === 'error') &&
-      state.source?.kind === 'catalogue' &&
+      state.source?.kind === 'catalog' &&
       !this.busy()
     ) {
-      await this.open('catalogue');
+      await this.open('catalog');
     }
   }
 

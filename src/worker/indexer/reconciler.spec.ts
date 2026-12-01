@@ -127,7 +127,7 @@ describe('Reconciler', () => {
     expect(details(id)?.missing).toBe(false);
   });
 
-  it('recognises a tagged file copied elsewhere (new inode) by its fingerprint', async () => {
+  it('recognizes a tagged file copied elsewhere (new inode) by its fingerprint', async () => {
     await write('a.jpg', 'unique content');
     await scan();
     const id = idOf('a.jpg') ?? 0;
@@ -158,7 +158,7 @@ describe('Reconciler', () => {
     expect(details(id)?.missing).toBe(true);
   });
 
-  it('recognises a file whose copy was seen before the original vanished', async () => {
+  it('recognizes a file whose copy was seen before the original vanished', async () => {
     await write('a.jpg', 'unique content');
     await scan();
     const id = idOf('a.jpg') ?? 0;
@@ -179,7 +179,7 @@ describe('Reconciler', () => {
     expect(changes.deleted).toEqual([copy]);
   });
 
-  it('recognises a copy that was still being written when its source vanished', async () => {
+  it('recognizes a copy that was still being written when its source vanished', async () => {
     await write('a.jpg', 'unique content');
     await scan();
     const id = idOf('a.jpg') ?? 0;

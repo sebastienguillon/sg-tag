@@ -57,7 +57,7 @@ export function nextZoomFactor(current: number, command: ZoomCommand): number {
   }
 }
 
-/** Where the macOS traffic lights sit to stay centred in the toolbar, which zooms. */
+/** Where the macOS traffic lights sit to stay centered in the toolbar, which zooms. */
 export function trafficLightPosition(factor: number): Point {
   return {
     x: TRAFFIC_LIGHTS.x,

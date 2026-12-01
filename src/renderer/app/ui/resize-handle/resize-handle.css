@@ -11,7 +11,7 @@
     box-shadow 0.1s;
 }
 
-/* A wider, invisible grip, mostly over the panel to leave the neighbour's scrollbar alone. */
+/* A wider, invisible grip, mostly over the panel to leave the neighbor's scrollbar alone. */
 :host::before {
   content: '';
   position: absolute;

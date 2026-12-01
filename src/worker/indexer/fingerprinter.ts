@@ -10,7 +10,7 @@ export interface FingerprinterOptions {
 }
 
 /**
- * Gives every file a content fingerprint, so that it is recognised after a move to another drive
+ * Gives every file a content fingerprint, so that it is recognized after a move to another drive
  * (once it has vanished, it can no longer be read) and can be compared when looking for duplicates.
  *
  * Tagged files and favorites are fingerprinted as soon as they are tagged, starred or change. The

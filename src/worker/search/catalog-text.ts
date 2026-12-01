@@ -1,15 +1,15 @@
-import type { CatalogueTextMatch } from '@shared/model';
+import type { CatalogTextMatch } from '@shared/model';
 import { tagFold } from '@shared/tag-names';
 import type { Statement } from 'better-sqlite3';
-import type { CatalogueRow } from '../catalogue/catalogue-file';
-import type { CatalogueLocator } from '../catalogue/catalogue-locator';
+import type { CatalogRow } from '../catalog/catalog-file';
+import type { CatalogLocator } from '../catalog/catalog-locator';
 import type { Db } from '../database/database';
 import { codePoints, ftsPhrase } from './query-compiler';
 import { parseQuery } from './query-parser';
 
-type Segment = NonNullable<CatalogueRow['transcript']>[number];
+type Segment = NonNullable<CatalogRow['transcript']>[number];
 
-export type CanonicalRow = (fileId: number, locator: CatalogueLocator) => CatalogueRow | undefined;
+export type CanonicalRow = (fileId: number, locator: CatalogLocator) => CatalogRow | undefined;
 
 function fold(value: string): string {
   return tagFold(value).replace(/[‘’]/gu, "'");
@@ -35,36 +35,34 @@ function descriptionMatch(description: string, terms: ReadonlySet<string>): stri
   return description;
 }
 
-/** Derived from the selected catalogue. SQLite discards the temporary index at close. */
-export class CatalogueTextIndex {
+/** Derived from the selected catalog. SQLite discards the temporary index at close. */
+export class CatalogTextIndex {
   private readonly db: Db;
   private readonly byPhrase: Statement<[string], number>;
   private readonly byShortText: Statement<[string, string], number>;
-  private rows: readonly CatalogueRow[] = [];
+  private rows: readonly CatalogRow[] = [];
 
   constructor(db: Db) {
     this.db = db;
     db.exec(
-      "CREATE VIRTUAL TABLE IF NOT EXISTS temp.catalogue_text USING fts5(description, transcript, tokenize='trigram case_sensitive 1')",
+      "CREATE VIRTUAL TABLE IF NOT EXISTS temp.catalog_text USING fts5(description, transcript, tokenize='trigram case_sensitive 1')",
     );
     this.byPhrase = db
-      .prepare<[string], number>(
-        'SELECT rowid FROM temp.catalogue_text WHERE catalogue_text MATCH ?',
-      )
+      .prepare<[string], number>('SELECT rowid FROM temp.catalog_text WHERE catalog_text MATCH ?')
       .pluck();
     this.byShortText = db
       .prepare<[string, string], number>(
-        'SELECT rowid FROM temp.catalogue_text WHERE instr(description, ?) OR instr(transcript, ?)',
+        'SELECT rowid FROM temp.catalog_text WHERE instr(description, ?) OR instr(transcript, ?)',
       )
       .pluck();
   }
 
-  replace(rows: readonly CatalogueRow[]): void {
+  replace(rows: readonly CatalogRow[]): void {
     const insert = this.db.prepare<[number, string, string]>(
-      'INSERT INTO temp.catalogue_text(rowid, description, transcript) VALUES (?, ?, ?)',
+      'INSERT INTO temp.catalog_text(rowid, description, transcript) VALUES (?, ?, ?)',
     );
     this.db.transaction(() => {
-      this.db.exec('DELETE FROM temp.catalogue_text');
+      this.db.exec('DELETE FROM temp.catalog_text');
       rows.forEach((row, index) => {
         const description = fold(row.visibleContent ?? '');
         const spoken = (row.transcript ?? [])
@@ -81,10 +79,10 @@ export class CatalogueTextIndex {
 
   /** Resolve index hits against the current library, sharing identity checks across query terms. */
   query(
-    makeLocator: () => CatalogueLocator,
+    makeLocator: () => CatalogLocator,
     canonicalRow?: CanonicalRow,
   ): (term: string) => number[] {
-    let locator: CatalogueLocator | undefined;
+    let locator: CatalogLocator | undefined;
     const locations = new Map<number, number | null>();
     return (term) => {
       const text = fold(term);
@@ -105,7 +103,7 @@ export class CatalogueTextIndex {
         if (fileId === undefined) {
           locator ??= makeLocator();
           const outcome = locator.locate(row);
-          // The exact path takes precedence when another catalogue row describes a same-named copy.
+          // The exact path takes precedence when another catalog row describes a same-named copy.
           const accepted =
             outcome.kind === 'samePlace' ||
             (outcome.kind === 'moved' &&
@@ -123,7 +121,7 @@ export class CatalogueTextIndex {
 }
 
 /** Evidence for the selected file, with offset ranges from the same folded text FTS holds. */
-export function catalogueRowMatches(row: CatalogueRow, query: string): CatalogueTextMatch[] {
+export function catalogRowMatches(row: CatalogRow, query: string): CatalogTextMatch[] {
   const terms = new Set(
     parseQuery(query).flatMap((clause) =>
       clause.type === 'text' && !clause.negated ? [fold(clause.value)] : [],
@@ -133,7 +131,7 @@ export function catalogueRowMatches(row: CatalogueRow, query: string): Catalogue
   if (terms.size === 0) {
     return [];
   }
-  const matches: CatalogueTextMatch[] = [];
+  const matches: CatalogTextMatch[] = [];
   const description = descriptionMatch(row.visibleContent ?? '', terms);
   if (description !== null) {
     matches.push({ kind: 'description', text: description });
@@ -151,7 +149,7 @@ export function catalogueRowMatches(row: CatalogueRow, query: string): Catalogue
     offset += part.length + 1;
   }
   const joined = parts.join(' ');
-  const ranges = new Map<string, Extract<CatalogueTextMatch, { kind: 'transcript' }>>();
+  const ranges = new Map<string, Extract<CatalogTextMatch, { kind: 'transcript' }>>();
   for (const term of terms) {
     let first = 0;
     let at = joined.indexOf(term);

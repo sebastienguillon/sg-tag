@@ -182,7 +182,7 @@ describe('LibraryStore', () => {
     expect([store.summary(1)?.favorite, store.summary(2)?.favorite]).toEqual([true, true]);
   });
 
-  it('refreshes a text search and prunes the selection when its catalogue is removed', async () => {
+  it('refreshes a text search and prunes the selection when its catalog is removed', async () => {
     const { store, worker } = setup();
     let ids = [1];
     worker.respond('search', () => result(...ids));
@@ -192,7 +192,7 @@ describe('LibraryStore', () => {
     store.select(0, 'replace');
 
     ids = [];
-    worker.emit('catalogueChanged', null);
+    worker.emit('catalogChanged', null);
     await settle();
     expect(Array.from(store.ids())).toEqual([]);
     expect(store.selection().size).toBe(0);

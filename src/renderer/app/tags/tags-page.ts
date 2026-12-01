@@ -52,7 +52,7 @@ interface CreateRefusal {
 
 /**
  * Every tag of the library in one list, sorted by name, and the tag editor of the tag selected
- * beside it. The list is virtualised: only the rows on screen exist, so 20,000 tags cost the same
+ * beside it. The list is virtualized: only the rows on screen exist, so 20,000 tags cost the same
  * as 20.
  *
  * The list is one tab stop, an ARIA listbox: the arrows move the selection, and the editor follows

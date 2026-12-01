@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Crawler from '../indexer/crawler';
-import { readCatalogue } from '../catalogue/catalogue-file';
+import { readCatalog } from '../catalog/catalog-file';
 import { crawl, isDirectory, statFiles } from '../indexer/crawler';
 import { fingerprint, FINGERPRINT_SCHEME } from '../indexer/fingerprint';
 import { Reconciler } from '../indexer/reconciler';
@@ -1553,8 +1553,8 @@ describe('TagImporter', () => {
     ]);
   });
 
-  describe('classification catalogues', () => {
-    /** The folder the catalogue classifies, a library folder. */
+  describe('classification catalogs', () => {
+    /** The folder the catalog classifies, a library folder. */
     let folder: string;
     let root: RootRecord;
     const NONE = { lowConfidence: false, flagged: false, unclear: false };
@@ -1565,13 +1565,13 @@ describe('TagImporter', () => {
     });
 
     /**
-     * Reads a catalogue of `rows`, each `[rel, category, subcategory, size, mtimeMs, formats,
+     * Reads a catalog of `rows`, each `[rel, category, subcategory, size, mtimeMs, formats,
      * confidence]`.
      */
-    const catalogueOf = async (
+    const catalogOf = async (
       rows: readonly (readonly [string, string, string, number, number, string, string])[],
     ) => {
-      const csv = path.join(dir, 'catalogue.csv');
+      const csv = path.join(dir, 'catalog.csv');
       await writeFile(
         csv,
         [
@@ -1590,7 +1590,7 @@ describe('TagImporter', () => {
           ),
         ].join('\r\n'),
       );
-      return readCatalogue(csv);
+      return readCatalog(csv);
     };
     /** The name, aliases and the names of the parent tags of each tag of the library. */
     const describedTags = (): { name: string; aliases: readonly string[]; parents: string[] }[] => {
@@ -1603,13 +1603,13 @@ describe('TagImporter', () => {
       }));
     };
 
-    it('previews the tags of a classification catalogue, then imports them', async () => {
+    it('previews the tags of a classification catalog, then imports them', async () => {
       library.addTag('Selfies', { aliases: ['selfie'] });
       const a = library.addFile('Unsorted/a.jpg', { root, size: 10, mtimeMs: 5_000 });
       const b = library.addFile('Sorted/b.jpg', { root, size: 20, mtimeMs: 6_000 });
       const c = library.addFile('Unsorted/c.jpg', { root, size: 99, mtimeMs: 5_000 });
       library.files.setFavorite([a], true);
-      const catalogue = await catalogueOf([
+      const catalog = await catalogOf([
         ['Unsorted/a.jpg', 'Animals', 'Wildlife', 10, 5_000, 'selfie;phone video', 'high'],
         ['Unsorted/b.jpg', 'Animals', 'Wildlife', 20, 6_000, '', 'high'],
         ['Unsorted/c.jpg', 'Sports', 'Fitness', 10, 5_000, '', 'medium'],
@@ -1617,16 +1617,16 @@ describe('TagImporter', () => {
         ['Unsorted/notes.txt', 'Sports', 'Fitness', 10, 5_000, '', 'high'],
       ]);
 
-      const source = importer.openCatalogue(catalogue, NONE);
+      const source = importer.openCatalog(catalog, NONE);
       expect(source).toMatchObject({
-        kind: 'catalogue',
-        name: 'catalogue.csv',
+        kind: 'catalog',
+        name: 'catalog.csv',
         platform: null,
         files: 4,
         tags: 5,
         invalid: 0,
         tagStudio: null,
-        catalogue: {
+        catalog: {
           rows: 5,
           matching: { lowConfidence: 1, flagged: 0, unclear: 0 },
           leftOut: 1,
@@ -1659,7 +1659,7 @@ describe('TagImporter', () => {
         newTags: 0,
         favorites: 0,
       });
-      // No file was read: the catalogue gives their size and date.
+      // No file was read: the catalog gives their size and date.
       expect(reads).toEqual([]);
 
       const result = await importer.apply(source.token, preview.planId, false);
@@ -1686,7 +1686,7 @@ describe('TagImporter', () => {
       expect(tagsOf(c)).toEqual([]);
 
       // Importing again adds nothing but what the changed file would get.
-      const again = importer.openCatalogue(catalogue, NONE);
+      const again = importer.openCatalog(catalog, NONE);
       const nothing = await importer.plan(again.token);
       expect(nothing.additions).toEqual(NOTHING);
       expect(nothing.additionsWithChanged).toEqual({
@@ -1700,9 +1700,9 @@ describe('TagImporter', () => {
 
     it('includes the rows of low confidence when asked', async () => {
       const d = library.addFile('d.jpg', { root, size: 10, mtimeMs: 5_000 });
-      const catalogue = await catalogueOf([['d.jpg', 'Sports', 'Fitness', 10, 5_000, '', 'low']]);
+      const catalog = await catalogOf([['d.jpg', 'Sports', 'Fitness', 10, 5_000, '', 'low']]);
 
-      const source = importer.openCatalogue(catalogue, { ...NONE, lowConfidence: true });
+      const source = importer.openCatalog(catalog, { ...NONE, lowConfidence: true });
       const preview = await importer.plan(source.token);
       await importer.apply(source.token, preview.planId, false);
 
@@ -1712,10 +1712,10 @@ describe('TagImporter', () => {
     it('makes no format tag that is gone by the time the import is applied', async () => {
       const selfies = library.addTag('Selfies', { aliases: ['selfie'] });
       const a = library.addFile('a.jpg', { root, size: 10, mtimeMs: 5_000 });
-      const catalogue = await catalogueOf([
+      const catalog = await catalogOf([
         ['a.jpg', 'Animals', 'Wildlife', 10, 5_000, 'selfie', 'high'],
       ]);
-      const source = importer.openCatalogue(catalogue, NONE);
+      const source = importer.openCatalog(catalog, NONE);
       const preview = await importer.plan(source.token);
       expect(preview.additions).toEqual({ assignments: 2, files: 1, newTags: 0, favorites: 0 });
 

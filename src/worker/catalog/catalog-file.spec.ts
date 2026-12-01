@@ -3,7 +3,7 @@ import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MAX_CATALOGUE_BYTES, parseCatalogue, readCatalogue } from './catalogue-file';
+import { MAX_CATALOG_BYTES, parseCatalog, readCatalog } from './catalog-file';
 
 const HEADER =
   'Sample ID,Source path,Suggested category,Subcategory,Topic detail,Confidence in category,' +
@@ -46,10 +46,10 @@ function row(fields: {
 }
 
 const parse = (lines: readonly string[], platform = 'linux') =>
-  parseCatalogue(lines.join('\r\n'), { platform });
+  parseCatalog(lines.join('\r\n'), { platform });
 
-describe('parseCatalogue', () => {
-  it('reads the columns used, as a catalogue writes them', async () => {
+describe('parseCatalog', () => {
+  it('reads the columns used, as a catalog writes them', async () => {
     const parsed = await parse([
       HEADER,
       row({
@@ -61,7 +61,7 @@ describe('parseCatalogue', () => {
         formats: 'phone video; selfie;;',
         flagged: 'True',
         status: 'Reviewed; context caveat',
-        visible: 'A grey cat.',
+        visible: 'A gray cat.',
         notes: 'Says "meow".',
       }),
     ]);
@@ -82,7 +82,7 @@ describe('parseCatalogue', () => {
           reviewReasons: [],
           reviewStatus: 'Reviewed; context caveat',
           topic: 'A cat on a sofa',
-          visibleContent: 'A grey cat.',
+          visibleContent: 'A gray cat.',
           reviewNotes: 'Says "meow".',
         },
       ],
@@ -93,7 +93,7 @@ describe('parseCatalogue', () => {
     });
   });
 
-  it('reads a catalogue with only the required columns, the others as unknown', async () => {
+  it('reads a catalog with only the required columns, the others as unknown', async () => {
     const parsed = await parse([
       'Subcategory,Source path,Suggested category',
       'Sketches animation and parody,/media/a.mp4,Humor skits and entertainment',
@@ -116,7 +116,7 @@ describe('parseCatalogue', () => {
 
   it('refuses a file without one of the required columns, saying which', async () => {
     await expect(parse(['Source path,Suggested category', '/a.jpg,Animals'])).rejects.toThrow(
-      'This file is not a classification catalogue: it has no “Subcategory” column.',
+      'This file is not a classification catalog: it has no “Subcategory” column.',
     );
     await expect(parse([])).rejects.toThrow('it has no “Source path” column.');
   });
@@ -147,19 +147,19 @@ describe('parseCatalogue', () => {
     ]);
   });
 
-  it('says when the catalogue withholds the path of a file', async () => {
+  it('says when the catalog withholds the path of a file', async () => {
     const parsed = await parse([
       HEADER,
       row({ path: '[withheld: retained processing restriction]' }),
       row({ path: '/media/a.jpg' }),
     ]);
 
-    expect(parsed.problems).toEqual(['Row 2: the catalogue withholds its source path.']);
+    expect(parsed.problems).toEqual(['Row 2: the catalog withholds its source path.']);
   });
 
-  it('refuses a catalogue without a row that can be read', async () => {
+  it('refuses a catalog without a row that can be read', async () => {
     await expect(parse([HEADER, row({ path: 'a.jpg' })])).rejects.toThrow(
-      'This catalogue lists no file that can be read.',
+      'This catalog lists no file that can be read.',
     );
   });
 
@@ -243,7 +243,7 @@ describe('parseCatalogue', () => {
     expect(parsed.leftOut).toBe(0);
   });
 
-  it('reads whether a file needs further review, and why when the catalogue says', async () => {
+  it('reads whether a file needs further review, and why when the catalog says', async () => {
     const parsed = await parse([
       HEADER,
       row({ path: '/media/a.jpg', flagged: 'False' }),
@@ -276,11 +276,11 @@ describe('parseCatalogue', () => {
   });
 });
 
-describe('readCatalogue', () => {
+describe('readCatalog', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(os.tmpdir(), 'sg-tag-catalogue-'));
+    dir = await mkdtemp(path.join(os.tmpdir(), 'sg-tag-catalog-'));
   });
 
   afterEach(async () => {
@@ -292,25 +292,23 @@ describe('readCatalogue', () => {
     const text = `\uFEFF${HEADER}\r\n${row({ path: '/média/été.jpg' })}\r\n`;
     await writeFile(file, text);
 
-    const catalogue = await readCatalogue(file, { platform: 'linux' });
+    const catalog = await readCatalog(file, { platform: 'linux' });
 
-    expect(catalogue.rows.map((each) => each.path)).toEqual(['/média/été.jpg']);
-    expect(catalogue.path).toBe(file);
-    expect(catalogue.size).toBe(Buffer.byteLength(text));
-    expect(catalogue.mtimeMs).toBeGreaterThan(0);
+    expect(catalog.rows.map((each) => each.path)).toEqual(['/média/été.jpg']);
+    expect(catalog.path).toBe(file);
+    expect(catalog.size).toBe(Buffer.byteLength(text));
+    expect(catalog.mtimeMs).toBeGreaterThan(0);
   });
 
   it('refuses a file that is not UTF-8, a folder, and a file that is not there', async () => {
     const latin1 = path.join(dir, 'latin1.csv');
     await writeFile(latin1, Buffer.concat([Buffer.from(`${HEADER}\n/m/`), Buffer.from([0xe9])]));
 
-    await expect(readCatalogue(latin1)).rejects.toThrow(
-      'This file is not a classification catalogue: it is not text in UTF-8.',
+    await expect(readCatalog(latin1)).rejects.toThrow(
+      'This file is not a classification catalog: it is not text in UTF-8.',
     );
-    await expect(readCatalogue(dir)).rejects.toThrow('Cannot read this file.');
-    await expect(readCatalogue(path.join(dir, 'none.csv'))).rejects.toThrow(
-      'Cannot read this file.',
-    );
+    await expect(readCatalog(dir)).rejects.toThrow('Cannot read this file.');
+    await expect(readCatalog(path.join(dir, 'none.csv'))).rejects.toThrow('Cannot read this file.');
   });
 
   it.each([null, { path: '/media/interview.mp4', sizeBytes: 42, mtimeNs: '5000000001' }])(
@@ -329,7 +327,7 @@ describe('readCatalogue', () => {
       const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
       await writeFile(file, csv);
       await writeFile(path.join(dir, 'transcripts.jsonl'), sidecar);
-      expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+      expect((await readCatalog(file, { platform: 'linux' })).problems[0]).toContain(
         'source file and version',
       );
       await writeFile(
@@ -343,10 +341,10 @@ describe('readCatalogue', () => {
           },
         }),
       );
-      const catalogue = await readCatalogue(file, { platform: 'linux' });
-      expect(catalogue.rows[0]?.transcript).toEqual([segment]);
+      const catalog = await readCatalog(file, { platform: 'linux' });
+      expect(catalog.rows[0]?.transcript).toEqual([segment]);
       await writeFile(file, `${csv}\n`);
-      expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+      expect((await readCatalog(file, { platform: 'linux' })).problems[0]).toContain(
         'do not match',
       );
     },
@@ -371,19 +369,19 @@ describe('readCatalogue', () => {
       sidecar,
       JSON.stringify({ ...record, sourceIdentity: { ...identity, mtimeNs: '5000000002' } }),
     );
-    expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+    expect((await readCatalog(file, { platform: 'linux' })).problems[0]).toContain(
       'source file and version',
     );
     await writeFile(
       sidecar,
       JSON.stringify({ ...record, segments: [{ ...segment, endSeconds: 11 }] }),
     );
-    expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+    expect((await readCatalog(file, { platform: 'linux' })).problems[0]).toContain(
       'invalid speech timestamps',
     );
     await writeFile(file, `${csv}\n${row({ ...info, path: '/media/b.mp4' })},partial`);
     await writeFile(sidecar, JSON.stringify(record));
-    expect((await readCatalogue(file, { platform: 'linux' })).problems[0]).toContain(
+    expect((await readCatalog(file, { platform: 'linux' })).problems[0]).toContain(
       'ambiguous Sample ID',
     );
   });
@@ -398,13 +396,13 @@ describe('readCatalogue', () => {
     });
     await writeFile(file, `${HEADER},Transcript status\n${clip},full`);
     await writeFile(sidecar, '');
-    await truncate(sidecar, MAX_CATALOGUE_BYTES + 1);
-    const catalogue = await readCatalogue(file, { platform: 'linux' });
-    expect(catalogue.rows[0]).toMatchObject({
+    await truncate(sidecar, MAX_CATALOG_BYTES + 1);
+    const catalog = await readCatalog(file, { platform: 'linux' });
+    expect(catalog.rows[0]).toMatchObject({
       visibleContent: 'Holding a pizza like a riot shield',
       formats: ['food'],
     });
-    expect(catalogue.rows[0]?.transcript).toBeUndefined();
-    expect(catalogue.problems[0]).toMatch(/transcripts\.jsonl.*too large/);
+    expect(catalog.rows[0]?.transcript).toBeUndefined();
+    expect(catalog.problems[0]).toMatch(/transcripts\.jsonl.*too large/);
   });
 });

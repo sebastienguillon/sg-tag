@@ -2,18 +2,18 @@
 @let plan = preview();
 @let defs = plan.definitions;
 @let studio = tagStudio();
-@let cat = catalogue();
+@let cat = catalog();
 
 @if (studio) {
   <h3 [id]="headingId">Import tags from the TagStudio library “{{ file.name }}”?</h3>
 } @else if (cat) {
-  <h3 [id]="headingId">Import tags from the classification catalogue “{{ file.name }}”?</h3>
+  <h3 [id]="headingId">Import tags from the classification catalog “{{ file.name }}”?</h3>
 } @else {
   <h3 [id]="headingId">Import tags from “{{ file.name }}”?</h3>
 }
 <p class="about">
   @if (studio || cat) {
-    <!-- When its database, or the catalogue, was last saved. -->
+    <!-- When its database, or the catalog, was last saved. -->
     @if (exportedAt(); as at) {
       Last changed on {{ at | date: 'longDate' }} ·
     }
@@ -40,7 +40,7 @@
     and no tag is removed.
   </p>
 } @else if (cat) {
-  <p>The filters below leave out every row of this catalogue: there is nothing to import.</p>
+  <p>The filters below leave out every row of this catalog: there is nothing to import.</p>
 } @else {
   <!-- Nothing about files to say: the files paragraphs below have nothing to count. -->
   <p>
@@ -54,7 +54,7 @@
     @if (studio) {
       file{{ file.invalid === 1 ? '' : 's' }} of the TagStudio library
     } @else if (cat) {
-      row{{ file.invalid === 1 ? '' : 's' }} of the catalogue
+      row{{ file.invalid === 1 ? '' : 's' }} of the catalog
     } @else {
       line{{ file.invalid === 1 ? '' : 's' }} of the tags export
     }
@@ -147,7 +147,7 @@
           {{ plan.found.shared | number }} files of the TagStudio library, whose names this computer
           takes as one, were found as one file here, which gets the tags of each
         } @else if (cat) {
-          {{ plan.found.shared | number }} rows of the catalogue were found as the same file here,
+          {{ plan.found.shared | number }} rows of the catalog were found as the same file here,
           which gets the tags of each
         } @else {
           {{ plan.found.shared | number }} identical
@@ -532,7 +532,7 @@
 </div>
 
 @if (cat && (cat.renamed > 0 || cat.formatsWithoutTag > 0)) {
-  <h4>From the catalogue</h4>
+  <h4>From the catalog</h4>
   <ul class="counts">
     @if (cat.formatsWithoutTag > 0) {
       <li>

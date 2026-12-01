@@ -1,17 +1,17 @@
-import type { CatalogueFilters, CatalogueImportDetails } from '@shared/model';
+import type { CatalogFilters, CatalogImportDetails } from '@shared/model';
 import { tagKey } from '@shared/tag-names';
 import type { TagDefinition, TagsRepository } from '../library/tags-repository';
 import type { ImportEntry, ParsedTagFile } from '../tag-transfer/tag-file';
-import type { Catalogue, CatalogueRow } from './catalogue-file';
-import type { CataloguePlace } from './catalogue-locator';
+import type { Catalog, CatalogRow } from './catalog-file';
+import type { CatalogPlace } from './catalog-locator';
 
 /** The category of the taxonomy for files whose subject the evidence does not settle. */
 export const UNCLEAR_CATEGORY = 'Needs context or audio review';
 /** Format tags without a tag listed in the preview, most files first. */
 const MAX_FORMAT_ITEMS = 20;
 
-/** A classification catalogue as an import reads it. */
-export interface CatalogueImport {
+/** A classification catalog as an import reads it. */
+export interface CatalogImport {
   /**
    * As a tags export would be read: one library folder (the deepest folder holding every row
    * kept), each row kept an entry with its tags, and the definitions of its categories and
@@ -19,30 +19,30 @@ export interface CatalogueImport {
    */
   readonly parsed: ParsedTagFile;
   /** Where each entry's file was when it was classified, by entry index. */
-  readonly places: readonly CataloguePlace[];
+  readonly places: readonly CatalogPlace[];
   /**
    * The `tagKey` of each format tag that files get: tags of the library, which the import must not
    * make if one is gone by the time it is applied.
    */
   readonly formats: ReadonlySet<string>;
-  readonly details: CatalogueImportDetails;
+  readonly details: CatalogImportDetails;
 }
 
 /**
- * What importing `catalogue` brings, its rows left out as `filters` say: each file kept gets its
+ * What importing `catalog` brings, its rows left out as `filters` say: each file kept gets its
  * subcategory, made below its category, and those of its format tags that the library has as a
  * name or an alias of a tag (`tags`), or that the import makes as a category or subcategory.
  */
-export function catalogueImport(
-  catalogue: Catalogue,
-  filters: CatalogueFilters,
+export function catalogImport(
+  catalog: Catalog,
+  filters: CatalogFilters,
   tags: TagsRepository,
   platform: string = process.platform,
-): CatalogueImport {
+): CatalogImport {
   const unclear = tagKey(UNCLEAR_CATEGORY);
   const matching = { lowConfidence: 0, flagged: 0, unclear: 0 };
-  const kept: CatalogueRow[] = [];
-  for (const row of catalogue.rows) {
+  const kept: CatalogRow[] = [];
+  for (const row of catalog.rows) {
     const low = row.confidence?.toLowerCase() === 'low';
     const isUnclear = tagKey(row.category) === unclear;
     matching.lowConfidence += low ? 1 : 0;
@@ -108,7 +108,7 @@ export function catalogueImport(
 
   const folder = commonFolder(kept);
   const entries: ImportEntry[] = [];
-  const places: CataloguePlace[] = [];
+  const places: CatalogPlace[] = [];
   const tagNames = new Map<string, string>();
   let filesWithoutFormat = 0;
   for (const row of kept) {
@@ -143,25 +143,25 @@ export function catalogueImport(
     parsed: {
       header: {
         app: 'media-understanding',
-        exportedAt: new Date(catalogue.mtimeMs).toISOString(),
+        exportedAt: new Date(catalog.mtimeMs).toISOString(),
         platform,
         roots: [pathOf(folder, platform)],
       },
       entries,
       definitions,
       tagCount: distinct.size,
-      invalid: catalogue.invalid,
-      problems: catalogue.problems,
+      invalid: catalog.invalid,
+      problems: catalog.problems,
       tags: tagNames,
     },
     places,
     formats,
     details: {
       filters,
-      rows: catalogue.rows.length,
+      rows: catalog.rows.length,
       matching,
-      leftOut: catalogue.rows.length - kept.length,
-      renamed: catalogue.renamed,
+      leftOut: catalog.rows.length - kept.length,
+      renamed: catalog.renamed,
       formatsWithoutTag: withoutTag.length,
       filesWithoutFormat,
       formatItems: withoutTag.slice(0, MAX_FORMAT_ITEMS),
@@ -170,7 +170,7 @@ export function catalogueImport(
 }
 
 /** The segments of the deepest folder that holds the file of every row. */
-function commonFolder(rows: readonly CatalogueRow[]): readonly string[] {
+function commonFolder(rows: readonly CatalogRow[]): readonly string[] {
   const [first, ...others] = rows;
   if (first === undefined) {
     return [];

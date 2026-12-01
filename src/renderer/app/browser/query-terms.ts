@@ -38,7 +38,7 @@ export function holdsTagOrText(query: string): boolean {
   return terms(query).some((term) => !OTHER_KEYS.has(keyOf(term)));
 }
 
-/** Free text, including a negated term, searches the classification catalogue. */
+/** Free text, including a negated term, searches the classification catalog. */
 export function holdsFreeText(query: string): boolean {
   return terms(query).some((term) => {
     const key = keyOf(term);

@@ -63,7 +63,7 @@ describe('nextZoomFactor', () => {
 });
 
 describe('trafficLightPosition', () => {
-  it('keeps the traffic lights centred in the toolbar as it zooms', () => {
+  it('keeps the traffic lights centered in the toolbar as it zooms', () => {
     expect(trafficLightPosition(1)).toEqual({ x: 16, y: 18 });
     expect(trafficLightPosition(2)).toEqual({ x: 16, y: 44 });
     expect(trafficLightPosition(0.5)).toEqual({ x: 16, y: 5 });

@@ -5,15 +5,15 @@ import type { RootRecord } from '../library/roots-repository';
 import { eachInSlices, Slicer } from '../tag-transfer/slices';
 import type { ParsedTagFile } from '../tag-transfer/tag-file';
 import type { MatchResult, Outcome } from '../tag-transfer/tag-matcher';
-import type { CataloguePlace } from './catalogue-locator';
-import { CatalogueLocator } from './catalogue-locator';
+import type { CatalogPlace } from './catalog-locator';
+import { CatalogLocator } from './catalog-locator';
 
 const log = createLogger('tag-transfer');
 
-/** Library folders listed for the catalogue's folder, most files first. */
+/** Library folders listed for the catalog's folder, most files first. */
 const MAX_FOUND_IN = 3;
 
-export interface CatalogueMatchOptions {
+export interface CatalogMatchOptions {
   readonly files: FilesRepository;
   /** The library folders; files of a folder added meanwhile are left out. */
   readonly roots: readonly RootRecord[];
@@ -28,18 +28,18 @@ export interface CatalogueMatchOptions {
 }
 
 /**
- * The file each entry of `parsed`, a classification catalogue read by `catalogueImport`, is in
- * this library, as `CatalogueLocator` finds it from the place of the entry (`places`, by entry
+ * The file each entry of `parsed`, a classification catalog read by `catalogImport`, is in
+ * this library, as `CatalogLocator` finds it from the place of the entry (`places`, by entry
  * index): no file is read. A file that several entries are found as gets the tags of each
  * (`shared`).
  */
-export async function matchCatalogueEntries(
+export async function matchCatalogEntries(
   parsed: ParsedTagFile,
-  places: readonly CataloguePlace[],
-  options: CatalogueMatchOptions,
+  places: readonly CatalogPlace[],
+  options: CatalogMatchOptions,
 ): Promise<MatchResult> {
   const started = performance.now();
-  const locator = new CatalogueLocator({
+  const locator = new CatalogLocator({
     files: options.files,
     roots: options.roots,
     caseInsensitive: options.caseInsensitive,
@@ -79,7 +79,7 @@ export async function matchCatalogueEntries(
     options.roots.find((root) => locator.keyOf(locator.segmentsOf(root.path)) === folderKey) ??
     null;
   log.info(
-    `Matched ${String(total)} files of a classification catalogue in ` +
+    `Matched ${String(total)} files of a classification catalog in ` +
       `${String(Math.round(performance.now() - started))} ms`,
   );
   return {
@@ -90,7 +90,7 @@ export async function matchCatalogueEntries(
   };
 }
 
-/** What is said of the catalogue's folder: how many files were found, and in which folders. */
+/** What is said of the catalog's folder: how many files were found, and in which folders. */
 function summaryOf(
   folder: string,
   outcomes: readonly Outcome[],

@@ -98,7 +98,7 @@ jobs:
           > These builds are not code-signed yet.
           > - **macOS** (Apple silicon): if macOS reports that the app is damaged, run
           >   `xattr -dr com.apple.quarantine "/Applications/SG Tag.app"` once after installing.
-          > - **Windows**: SmartScreen warns about an unrecognised app; choose *More info* → *Run anyway*.
+          > - **Windows**: SmartScreen warns about an unrecognized app; choose *More info* → *Run anyway*.
           > - Video thumbnails need `ffmpeg` and `ffprobe` on the system (e.g. `brew install ffmpeg`).
           NOTES
           gh release create "${GITHUB_REF_NAME}" installers/* \

@@ -97,7 +97,7 @@ summary {
   cursor: default;
 }
 
-/* The rows of a catalogue its import leaves out, each with a checkbox to include them. */
+/* The rows of a catalog its import leaves out, each with a checkbox to include them. */
 .filters {
   display: grid;
   gap: 4px;

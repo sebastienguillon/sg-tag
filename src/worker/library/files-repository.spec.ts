@@ -128,7 +128,7 @@ describe('FilesRepository', () => {
       return id;
     };
     const photo = add('photo.jpg', '1:7');
-    const link = add('favourites/photo.jpg', '1:7');
+    const link = add('favorites/photo.jpg', '1:7');
 
     expect(files.copies(photo)).toEqual([]);
     expect(files.countWithCopy()).toBe(0);

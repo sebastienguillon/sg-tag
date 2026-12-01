@@ -5,7 +5,8 @@ import type { Db } from '../database/database';
 const SORT_FIELDS: readonly SortField[] = ['modified', 'name', 'size'];
 const SORT_DIRECTIONS: readonly SortDirection[] = ['asc', 'desc'];
 const LAST_TAG_EXPORT = 'lastTagExport';
-const CATALOGUE_FILE = 'catalogueFile';
+/** Spelled as libraries already store it: a new spelling would need a migration. */
+const CATALOG_FILE = 'catalogueFile';
 
 function prepareStatements(db: Db) {
   return {
@@ -63,21 +64,21 @@ export class SettingsRepository {
   }
 
   /**
-   * The classification catalogue chosen, by its path, if any; `update()` never writes it (its key
+   * The classification catalog chosen, by its path, if any; `update()` never writes it (its key
    * is not a setting).
    */
-  catalogueFile(): string | null {
-    const row = this.statements.value.get(CATALOGUE_FILE);
+  catalogFile(): string | null {
+    const row = this.statements.value.get(CATALOG_FILE);
     const value = row ? (JSON.parse(row.value) as unknown) : null;
     return typeof value === 'string' && value !== '' ? value : null;
   }
 
-  /** Remembers the classification catalogue chosen; `null` forgets it. */
-  recordCatalogueFile(path: string | null): void {
+  /** Remembers the classification catalog chosen; `null` forgets it. */
+  recordCatalogFile(path: string | null): void {
     if (path === null) {
-      this.statements.remove.run(CATALOGUE_FILE);
+      this.statements.remove.run(CATALOG_FILE);
     } else {
-      this.statements.upsert.run(CATALOGUE_FILE, JSON.stringify(path));
+      this.statements.upsert.run(CATALOG_FILE, JSON.stringify(path));
     }
   }
 }

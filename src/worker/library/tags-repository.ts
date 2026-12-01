@@ -301,7 +301,7 @@ function prepareStatements(db: Db) {
 
 /** A tag as a tags export, or another source of tags, describes it. */
 export interface TagDefinition {
-  /** Its name, as written: it need not be normalised. */
+  /** Its name, as written: it need not be normalized. */
   readonly name: string;
   readonly aliases: readonly string[];
   /**
@@ -352,7 +352,7 @@ interface TagToMake {
 /** A tag that a definition stands for: one of the library, or one to make. */
 type DefinedTag = LibraryTag | TagToMake;
 
-/** The definitions that name one tag, gathered, their names normalised. */
+/** The definitions that name one tag, gathered, their names normalized. */
 interface DefinitionGroup {
   readonly name: string;
   readonly key: string;
@@ -364,7 +364,7 @@ interface DefinitionGroup {
 
 /** What the library holds that working out what definitions add needs to read. */
 interface LibraryView {
-  /** The tag that `name`, normalised, is the name or an alias of. */
+  /** The tag that `name`, normalized, is the name or an alias of. */
   readonly find: (name: string) => ResolvedTag | null;
   readonly aliasCount: (id: number) => number;
   readonly parentCount: (id: number) => number;
@@ -1053,7 +1053,7 @@ export class TagsRepository {
     return this.db.transaction(fn)();
   }
 
-  /** The tag that `name`, already normalised, is the name or an alias of. */
+  /** The tag that `name`, already normalized, is the name or an alias of. */
   private find(name: string): ResolvedTag | null {
     const row = this.statements.byKey.get(tagKey(name));
     return row ? { id: row.id, name: row.name, viaAlias: row.viaAlias === 1 } : null;
@@ -1072,14 +1072,14 @@ export class TagsRepository {
     return this.statements.parentCount.get(id)?.count ?? 0;
   }
 
-  /** Makes a tag named `name`: a normalised name that no tag has. */
+  /** Makes a tag named `name`: a normalized name that no tag has. */
   private insertTag(name: string, kept: 0 | 1): TagRef {
     const id = Number(this.statements.insertTag.run(kept, Date.now()).lastInsertRowid);
     this.insertName(id, name, 0);
     return { id, name };
   }
 
-  /** Stores `name`, normalised and held by no tag, as the name or an alias of tag `tagId`. */
+  /** Stores `name`, normalized and held by no tag, as the name or an alias of tag `tagId`. */
   private insertName(tagId: number, name: string, isAlias: 0 | 1): void {
     this.statements.insertName.run({
       key: tagKey(name),
@@ -1141,7 +1141,7 @@ function toRef({ id, name }: TagRef): TagRef {
 }
 
 /**
- * `definitions` with their names normalised, those that name one tag gathered into one group, in
+ * `definitions` with their names normalized, those that name one tag gathered into one group, in
  * the order of their first definition. A name that cannot be one is passed over. Of two groups
  * that give one alias, the first keeps it (`skipped` says so of the other); an alias that is a
  * name of its own group is passed over, and so is a parent named twice.

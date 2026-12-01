@@ -3,20 +3,20 @@
  * below: `build/icon.icns` (macOS), `build/icon.ico` (Windows), `build/icons/*.png` (Linux) and
  * `docs/brand/icon.svg`. Run it after changing the design: `pnpm icons`.
  *
- * The icon is a 3 × 3 grid of thumbnails. Tagged ones are shaped like tags, in the four colours of
+ * The icon is a 3 × 3 grid of thumbnails. Tagged ones are shaped like tags, in the four colors of
  * the palette from yellow to teal along the diagonal; the untagged diagonal between them stays dark.
  * Under 48 px, hand-drawn versions snapped to the pixel grid replace the scaled-down drawing.
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-/** Tag colours, built in OKLCH around #a8c70b at matching lightness and chroma. */
+/** Tag colors, built in OKLCH around #a8c70b at matching lightness and chroma. */
 const TAG = { yellow: '#f4ce23', lime: '#a8c70b', green: '#48c063', teal: '#0da995' } as const;
 const GROUND = '#131510';
 const UNTAGGED = '#2d2f27';
 
 type Cell = keyof typeof TAG | null;
-/** The grid, row by row: the colours flow down the diagonal, the untagged tiles run across it. */
+/** The grid, row by row: the colors flow down the diagonal, the untagged tiles run across it. */
 const CELLS: readonly Cell[] = [
   'yellow', 'lime', null,
   'lime', null, 'green',

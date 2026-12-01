@@ -1,9 +1,9 @@
-import type { CatalogueRow } from './catalogue-file';
+import type { CatalogRow } from './catalog-file';
 import { Slicer } from '../tag-transfer/slices';
 
 /** A refusal whose message is what the user is told. */
-export class CatalogueError extends Error {
-  override readonly name = 'CatalogueError';
+export class CatalogError extends Error {
+  override readonly name = 'CatalogError';
 }
 
 export interface TranscriptSegment {
@@ -20,7 +20,7 @@ function json(text: string, place: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch (error) {
-    throw new CatalogueError(`${place} contains invalid JSON.`, { cause: error });
+    throw new CatalogError(`${place} contains invalid JSON.`, { cause: error });
   }
 }
 
@@ -43,7 +43,7 @@ export function manifestBindsTranscripts(
     artifacts['media_catalogue.csv'] !== csv ||
     artifacts['transcripts.jsonl'] !== transcript
   ) {
-    throw new CatalogueError(
+    throw new CatalogError(
       'The CSV and transcripts.jsonl do not match the published v1 manifest.json.',
     );
   }
@@ -52,7 +52,7 @@ export function manifestBindsTranscripts(
 
 function matchesSource(
   identity: Record<string, unknown>,
-  row: CatalogueRow,
+  row: CatalogRow,
   platform: string,
   bound: boolean,
 ): boolean {
@@ -86,7 +86,7 @@ function segments(record: Record<string, unknown>, place: string): TranscriptSeg
     !Number.isFinite(duration) ||
     duration <= 0
   ) {
-    throw new CatalogueError(`${place} has invalid transcript segments or duration.`);
+    throw new CatalogError(`${place} has invalid transcript segments or duration.`);
   }
   const result: TranscriptSegment[] = [];
   let previous = 0;
@@ -111,26 +111,26 @@ function segments(record: Record<string, unknown>, place: string): TranscriptSeg
         continue;
       }
     }
-    throw new CatalogueError(`${place} contains invalid speech timestamps or text.`);
+    throw new CatalogError(`${place} contains invalid speech timestamps or text.`);
   }
   return result;
 }
 
 /** Uses only the fixed sibling JSONL. No path named in a record is opened. */
 export async function joinTranscripts(
-  rows: readonly CatalogueRow[],
+  rows: readonly CatalogRow[],
   text: string,
   bound: boolean,
   platform: string,
   signal?: AbortSignal,
-): Promise<readonly CatalogueRow[]> {
-  const byId = new Map<string, CatalogueRow | null>();
+): Promise<readonly CatalogRow[]> {
+  const byId = new Map<string, CatalogRow | null>();
   for (const row of rows) {
     if (row.speech) {
       byId.set(row.speech.id, byId.has(row.speech.id) ? null : row);
     }
   }
-  const found = new Map<CatalogueRow, readonly TranscriptSegment[]>();
+  const found = new Map<CatalogRow, readonly TranscriptSegment[]>();
   const slicer = new Slicer(signal);
   let offset = 0;
   let number = 0;
@@ -148,7 +148,7 @@ export async function joinTranscripts(
     const place = `transcripts.jsonl line ${String(number)}`;
     const record = json(line, place);
     if (!object(record) || typeof record['mediaId'] !== 'string') {
-      throw new CatalogueError(`${place} is missing a media ID.`);
+      throw new CatalogError(`${place} is missing a media ID.`);
     }
     const row = byId.get(record['mediaId']);
     // A published CSV may omit a row held for review.
@@ -156,16 +156,16 @@ export async function joinTranscripts(
       continue;
     }
     if (row === null) {
-      throw new CatalogueError(`${place} has an ambiguous Sample ID in the catalogue.`);
+      throw new CatalogError(`${place} has an ambiguous Sample ID in the catalog.`);
     }
     if (record['status'] !== row.speech?.status) {
-      throw new CatalogueError(`${place} has a different transcript status from the catalogue.`);
+      throw new CatalogError(`${place} has a different transcript status from the catalog.`);
     }
     if (record['status'] !== 'full' && record['status'] !== 'partial') {
       continue;
     }
     if (found.has(row)) {
-      throw new CatalogueError(`${place} repeats an earlier transcript.`);
+      throw new CatalogError(`${place} repeats an earlier transcript.`);
     }
     const identity = record['sourceIdentity'];
     if (
@@ -173,8 +173,8 @@ export async function joinTranscripts(
         ? bound
         : object(identity) && matchesSource(identity, row, platform, bound))
     ) {
-      throw new CatalogueError(
-        `${place} cannot be matched to the catalogue's source file and version.`,
+      throw new CatalogError(
+        `${place} cannot be matched to the catalog's source file and version.`,
       );
     }
     found.set(row, segments(record, place));
@@ -185,7 +185,7 @@ export async function joinTranscripts(
       transcript === undefined &&
       (row.speech?.status === 'full' || row.speech?.status === 'partial')
     ) {
-      throw new CatalogueError(
+      throw new CatalogError(
         `transcripts.jsonl is missing the speech for CSV row ${String(row.row)}.`,
       );
     }
