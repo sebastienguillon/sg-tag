@@ -48,6 +48,8 @@ export class Thumbnailer {
   private readonly inflight = new Map<number, Promise<ThumbnailSource>>();
   private readonly pools: Readonly<Record<FileKind, WorkPool<Job>>>;
   private backgroundEnabled = false;
+  /** Aborted by `stop()`: stops ffmpeg and ffprobe where they run. */
+  private readonly stopping = new AbortController();
 
   constructor(options: ThumbnailerOptions) {
     this.options = options;
@@ -75,6 +77,9 @@ export class Thumbnailer {
 
   /** Thumbnail for a tile on screen: from the cache, or rendered ahead of background work. */
   async thumbnail(id: number): Promise<ThumbnailSource> {
+    if (this.stopping.signal.aborted) {
+      return NONE;
+    }
     const pending = this.inflight.get(id);
     if (pending) {
       for (const pool of Object.values(this.pools)) {
@@ -127,8 +132,21 @@ export class Thumbnailer {
     }
   }
 
-  stop(): void {
+  /**
+   * Renders nothing more: queued files keep waiting for their thumbnail, and ffmpeg is stopped
+   * where it runs. Resolves once the renders already started are over, so that nothing is stored
+   * after.
+   */
+  async stop(): Promise<void> {
     this.backgroundEnabled = false;
+    this.stopping.abort();
+    const pools = Object.values(this.pools);
+    for (const pool of pools) {
+      for (const job of pool.stop()) {
+        job.resolve(NONE);
+      }
+    }
+    await Promise.all(pools.map((pool) => pool.whenIdle()));
   }
 
   private cached(info: ThumbInfo): ThumbnailSource | null {
@@ -187,6 +205,11 @@ export class Thumbnailer {
     try {
       resolve(await this.generate(info));
     } catch (error) {
+      if (this.stopping.signal.aborted) {
+        // Cut short by `stop()`, not failed: rendered next time.
+        resolve(NONE);
+        return;
+      }
       log.warn(`Cannot render ${info.path}: ${errorMessage(error)}`);
       this.options.files.setThumb(info.id, ThumbState.failed);
       this.options.onSettled(info.id);
@@ -212,6 +235,9 @@ export class Thumbnailer {
         return { kind: 'system', sourcePath: info.path };
       }
       const media = await this.decode(decoder, info, target).catch((error: unknown) => {
+        if (this.stopping.signal.aborted) {
+          throw error;
+        }
         log.warn(`${decoder} cannot render ${info.path}: ${errorMessage(error)}`);
         return null;
       });
@@ -240,9 +266,10 @@ export class Thumbnailer {
     if (ffmpeg === null) {
       return null;
     }
+    const { signal } = this.stopping;
     return info.kind === 'video'
-      ? renderVideo(ffmpeg, ffprobe, info.path, target)
-      : renderWithFfmpeg(ffmpeg, info.path, target);
+      ? renderVideo(ffmpeg, ffprobe, info.path, target, signal)
+      : renderWithFfmpeg(ffmpeg, info.path, target, signal);
   }
 }
 

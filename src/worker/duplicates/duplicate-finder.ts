@@ -28,9 +28,21 @@ export class DuplicateFinder {
   private readonly serial = createLimiter(1);
   private libraryCheck: Promise<number> | null = null;
   private counts: { done: number; total: number } | null = null;
+  /** Aborted by `stop()`: stops the files being read whole. */
+  private readonly stopping = new AbortController();
 
   constructor(options: DuplicateFinderOptions) {
     this.options = options;
+  }
+
+  /**
+   * Starts no more checks and cuts short the one running: the files being read whole are left, and
+   * nothing more is stored. Resolves once that check is over.
+   */
+  async stop(): Promise<void> {
+    this.stopping.abort();
+    // Queued after every check, which each end at once now.
+    await this.serial(() => Promise.resolve());
   }
 
   /** Progress of the library-wide check, `null` when none is running. */
@@ -57,7 +69,7 @@ export class DuplicateFinder {
 
   /** Checks `ids` against the rest of the library, e.g. when they were just tagged. */
   check(ids: readonly number[]): Promise<void> {
-    if (ids.length === 0) {
+    if (ids.length === 0 || this.stopping.signal.aborted) {
       return Promise.resolve();
     }
     return this.serial(() => this.confirm(this.options.files.sameSizeAs(ids), new Set(ids)));
@@ -95,30 +107,34 @@ export class DuplicateFinder {
     const hashes = await this.read(
       samePrint.filter((candidate) => candidate.contentHash === null),
       HASH_CONCURRENCY,
-      (candidate) => contentHash(candidate.path),
+      (candidate) => contentHash(candidate.path, this.stopping.signal),
       (candidate, hash) => {
         this.options.files.setContentHash(candidate, hash);
       },
     );
 
-    if (hashes.size > 0) {
+    if (hashes.size > 0 && !this.stopping.signal.aborted) {
       this.options.onHashed(samePrint.map((candidate) => candidate.id));
     }
   }
 
-  /** Reads `candidates` that are reachable, storing each result; unreadable files are skipped. */
+  /**
+   * Reads `candidates` that are reachable, storing each result; unreadable files are skipped, and
+   * once `stop()` is called, every file left.
+   */
   private async read(
     candidates: readonly ContentCandidate[],
     concurrency: number,
     reader: (candidate: ContentCandidate) => Promise<string>,
     store: (candidate: ContentCandidate, value: string) => void,
   ): Promise<Map<number, string>> {
+    const { signal } = this.stopping;
     const reachable = candidates.filter((candidate) => this.options.isOnline(candidate.rootId));
     this.advance(0, reachable.length);
     const results = new Map<number, string>();
     await mapLimit(reachable, concurrency, async (candidate) => {
-      const value = await reader(candidate).catch(() => null);
-      if (value !== null) {
+      const value = signal.aborted ? null : await reader(candidate).catch(() => null);
+      if (value !== null && !signal.aborted) {
         store(candidate, value);
         results.set(candidate.id, value);
       }

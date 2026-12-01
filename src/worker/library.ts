@@ -46,7 +46,7 @@ export interface WorkerConfig {
 }
 
 /** Coalescing windows for change notifications sent to renderers. */
-const FILES_CHANGED_DELAY_MS = 200;
+export const FILES_CHANGED_DELAY_MS = 200;
 const STATUS_DELAY_MS = 250;
 /** Past this many changed ids, renderers are told to refresh everything instead. */
 const MAX_CHANGED_IDS = 5_000;
@@ -438,12 +438,14 @@ export class Library {
     // Before the database closes: an export being written or saved is abandoned and its files
     // deleted.
     await this.exporter.stop();
+    // Likewise for the work in the background: none starts any more, and what was started ends,
+    // or is cut short, before the database closes and while the files it reads are still there.
+    await Promise.all([this.thumbnails.stop(), this.fingerprinter.stop(), this.duplicates.stop()]);
+    await this.indexer.stop();
+    // Only now: the work above may have asked to tell renderers of it.
     clearTimeout(this.filesChangedTimer);
     clearTimeout(this.mediaChangedTimer);
     clearTimeout(this.statusTimer);
-    this.thumbnails.stop();
-    this.fingerprinter.stop();
-    await this.indexer.stop();
     for (const server of this.renderers) {
       server.dispose();
     }

@@ -79,4 +79,31 @@ describe('WorkPool', () => {
     pool.kick();
     expect(started).toEqual(['r1', 'r2', 'u', 'r3']);
   });
+
+  it('starts nothing more once stopped, and tells when the work running is over', async () => {
+    const { pool, started, finish } = controllablePool(2, 1);
+    pool.pushUrgent('u1');
+    pool.pushUrgent('u2');
+    pool.pushUrgent('u3');
+    pool.pushBackground('b1');
+    expect(started).toEqual(['u1', 'u2']);
+
+    expect(pool.stop()).toEqual(['u3', 'b1']);
+    let idle = false;
+    const idling = pool.whenIdle().then(() => {
+      idle = true;
+    });
+    pool.pushUrgent('u4');
+    pool.kick();
+    await finish('u1');
+    expect(idle).toBe(false);
+    await finish('u2');
+    await idling;
+    expect(started).toEqual(['u1', 'u2']);
+  });
+
+  it('is idle at once when nothing runs', async () => {
+    const { pool } = controllablePool(1, 0);
+    await expect(pool.whenIdle()).resolves.toBeUndefined();
+  });
 });

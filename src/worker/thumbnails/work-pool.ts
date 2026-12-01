@@ -19,6 +19,9 @@ export class WorkPool<T> {
   private active = 0;
   private activeBackground = 0;
   private drained = false;
+  private stopped = false;
+  /** The work started and not over yet. */
+  private readonly running = new Set<Promise<void>>();
 
   constructor(options: WorkPoolOptions<T>) {
     this.options = options;
@@ -57,8 +60,24 @@ export class WorkPool<T> {
     this.pump();
   }
 
+  /**
+   * Starts nothing more, the queued work included, and returns that work. What already runs goes
+   * on: `whenIdle()` tells when it is over.
+   */
+  stop(): T[] {
+    this.stopped = true;
+    return [...this.urgent.splice(0), ...this.background.splice(0)];
+  }
+
+  /** Resolves once no work runs. */
+  async whenIdle(): Promise<void> {
+    while (this.running.size > 0) {
+      await Promise.all(this.running);
+    }
+  }
+
   private pump(): void {
-    while (this.active < this.options.concurrency) {
+    while (!this.stopped && this.active < this.options.concurrency) {
       const urgent = this.urgent.pop();
       if (urgent !== undefined) {
         this.start(urgent, false);
@@ -90,15 +109,17 @@ export class WorkPool<T> {
     if (isBackground) {
       this.activeBackground++;
     }
-    void this.options
+    const running = this.options
       .run(item)
       .catch(() => undefined)
       .finally(() => {
+        this.running.delete(running);
         this.active--;
         if (isBackground) {
           this.activeBackground--;
         }
         this.pump();
       });
+    this.running.add(running);
   }
 }

@@ -72,8 +72,14 @@ export class Fingerprinter {
     this.wake();
   }
 
-  stop(): void {
+  /**
+   * Reads no more files, those queued included. Resolves once the files being read are done, so
+   * that no fingerprint is stored after.
+   */
+  async stop(): Promise<void> {
     this.backgroundEnabled = false;
+    this.pool.stop();
+    await this.pool.whenIdle();
   }
 
   private refill(): FingerprintTarget[] {

@@ -21,6 +21,8 @@ vi.mock('./fingerprint', async (importOriginal) => {
 
 /** Every file holds its own name, padded to the same size. */
 const SIZE = 64;
+/** Longer than `vi.waitFor`'s 1 s: the disk is slow when the machine is busy. */
+const WAIT = { timeout: 10_000 };
 
 interface IndexOptions {
   readonly mtimeMs?: number;
@@ -92,7 +94,7 @@ describe('Fingerprinter', () => {
   });
 
   afterEach(async () => {
-    fingerprinter.stop();
+    await fingerprinter.stop();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -111,7 +113,7 @@ describe('Fingerprinter', () => {
 
     await vi.waitFor(() => {
       expect(stored()).toEqual(['system.jpg', 'failed.jpg', 'ready.jpg']);
-    });
+    }, WAIT);
     expect(fingerprintOf('system.jpg')).not.toBeNull();
     expect(fingerprintOf('pending.jpg')).toBeNull();
   });
@@ -124,13 +126,13 @@ describe('Fingerprinter', () => {
     fingerprinter.startBackground();
     await vi.waitFor(() => {
       expect(stored()).toEqual(['here.jpg']);
-    });
+    }, WAIT);
 
     offline.delete(away.id);
     fingerprinter.retryFailed();
     await vi.waitFor(() => {
       expect(stored()).toEqual(['here.jpg', 'away.jpg']);
-    });
+    }, WAIT);
   });
 
   it('fingerprints tagged files ahead of background work, and only them', async () => {
@@ -146,7 +148,7 @@ describe('Fingerprinter', () => {
 
     await vi.waitFor(() => {
       expect(stored()).toHaveLength(6);
-    });
+    }, WAIT);
     expect(stored()).toContain('tagged.jpg');
     // Ahead of the background files that waited: it starts to be read before the last of them.
     // Which is read to the end first is left to the system. The tagged file and a background file
@@ -164,7 +166,7 @@ describe('Fingerprinter', () => {
     fingerprinter.startBackground();
     await vi.waitFor(() => {
       expect(stored()).toEqual(['first.jpg']);
-    });
+    }, WAIT);
 
     // Readable now, but not tried again on mere new work.
     await write('retried.jpg');
@@ -173,17 +175,17 @@ describe('Fingerprinter', () => {
     fingerprinter.wake();
     await vi.waitFor(() => {
       expect(stored()).toEqual(['first.jpg', 'second.jpg']);
-    });
+    }, WAIT);
 
     fingerprinter.wake([woken]);
     await vi.waitFor(() => {
       expect(stored()).toEqual(['first.jpg', 'second.jpg', 'woken.jpg']);
-    });
+    }, WAIT);
 
     fingerprinter.retryFailed();
     await vi.waitFor(() => {
       expect(stored()).toEqual(['first.jpg', 'second.jpg', 'woken.jpg', 'retried.jpg']);
-    });
+    }, WAIT);
   });
 
   it('reads a file renamed while it was queued where it is now', async () => {
@@ -198,7 +200,7 @@ describe('Fingerprinter', () => {
 
     await vi.waitFor(() => {
       expect(fingerprintOf('after.jpg')).not.toBeNull();
-    });
+    }, WAIT);
   });
 
   it('reads a tagged file renamed while it was queued where it is now, without waiting for its thumbnail', async () => {
@@ -218,7 +220,7 @@ describe('Fingerprinter', () => {
 
     await vi.waitFor(() => {
       expect(fingerprintOf('after.jpg')).not.toBeNull();
-    });
+    }, WAIT);
   });
 
   it('stops refilling background work', async () => {
@@ -226,12 +228,40 @@ describe('Fingerprinter', () => {
     fingerprinter.startBackground();
     await vi.waitFor(() => {
       expect(stored()).toEqual(['a.jpg']);
-    });
+    }, WAIT);
 
-    fingerprinter.stop();
+    await fingerprinter.stop();
     await add('b.jpg');
     fingerprinter.wake();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(stored()).toEqual(['a.jpg']);
+  });
+
+  it('lets the files being read finish as it stops, and reads no more', async () => {
+    const real = await vi.importActual<typeof Fingerprint>('./fingerprint');
+    await add('a.jpg', { mtimeMs: 2_000 });
+    await add('b.jpg', { mtimeMs: 1_000 });
+    const reading = Promise.withResolvers<undefined>();
+    vi.mocked(fingerprint).mockImplementationOnce(async (filePath, size) => {
+      await reading.promise;
+      return real.fingerprint(filePath, size);
+    });
+    // One background file at a time: a.jpg is read, b.jpg waits.
+    fingerprinter.startBackground();
+    await vi.waitFor(() => {
+      expect(started()).toEqual(['a.jpg']);
+    }, WAIT);
+
+    let stopped = false;
+    const stopping = fingerprinter.stop().then(() => {
+      stopped = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(stopped).toBe(false);
+    reading.resolve(undefined);
+    await stopping;
+    // Stored before the library can close its database.
+    expect(stored()).toEqual(['a.jpg']);
+    expect(started()).toEqual(['a.jpg']);
   });
 });

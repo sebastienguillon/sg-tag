@@ -30,18 +30,23 @@ export async function renderImage(source: string, target: string): Promise<Media
   return { width: autoOrient.width, height: autoOrient.height, durationMs: null, codec: null };
 }
 
-/** Grabs a frame 10% into the video (skipping black intros), falling back to the first frame. */
+/**
+ * Grabs a frame 10% into the video (skipping black intros), falling back to the first frame.
+ * `signal` stops ffprobe and ffmpeg.
+ */
 export async function renderVideo(
   ffmpeg: string,
   ffprobe: string | null,
   source: string,
   target: string,
+  signal: AbortSignal,
 ): Promise<MediaInfo> {
-  const info = ffprobe === null ? null : await probeVideo(ffprobe, source).catch(() => null);
+  const info =
+    ffprobe === null ? null : await probeVideo(ffprobe, source, signal).catch(() => null);
   const seekSeconds = ((info?.durationMs ?? 0) / 1000) * 0.1;
-  let frame = await extractFrame(ffmpeg, source, seekSeconds).catch(() => null);
+  let frame = await extractFrame(ffmpeg, source, seekSeconds, signal).catch(() => null);
   if (!frame && seekSeconds > 0) {
-    frame = await extractFrame(ffmpeg, source, 0);
+    frame = await extractFrame(ffmpeg, source, 0, signal);
   }
   if (!frame) {
     throw new Error('ffmpeg could not extract a frame');
@@ -50,13 +55,14 @@ export async function renderVideo(
   return info ?? { width: null, height: null, durationMs: null, codec: null };
 }
 
-/** Decodes a still image with ffmpeg (formats libvips cannot read, on Linux). */
+/** Decodes a still image with ffmpeg (formats libvips cannot read, on Linux); `signal` stops it. */
 export async function renderWithFfmpeg(
   ffmpeg: string,
   source: string,
   target: string,
+  signal: AbortSignal,
 ): Promise<MediaInfo> {
-  const frame = await extractFrame(ffmpeg, source, 0);
+  const frame = await extractFrame(ffmpeg, source, 0, signal);
   await sharp(frame).webp(WEBP).toFile(target);
   return { width: null, height: null, durationMs: null, codec: null };
 }
@@ -66,7 +72,12 @@ export async function encodeThumbnail(png: Uint8Array, target: string): Promise<
   await sharp(png).webp(WEBP).toFile(target);
 }
 
-async function extractFrame(ffmpeg: string, source: string, seconds: number): Promise<Buffer> {
+async function extractFrame(
+  ffmpeg: string,
+  source: string,
+  seconds: number,
+  signal: AbortSignal,
+): Promise<Buffer> {
   const { stdout } = await execFileAsync(
     ffmpeg,
     [
@@ -91,7 +102,13 @@ async function extractFrame(ffmpeg: string, source: string, seconds: number): Pr
       'png',
       'pipe:1',
     ],
-    { encoding: 'buffer', timeout: 30_000, maxBuffer: 32 * 1024 * 1024, windowsHide: true },
+    {
+      encoding: 'buffer',
+      timeout: 30_000,
+      maxBuffer: 32 * 1024 * 1024,
+      windowsHide: true,
+      signal,
+    },
   );
   if (stdout.length === 0) {
     throw new Error('ffmpeg produced no frame');
@@ -110,7 +127,11 @@ interface ProbeOutput {
   format?: { duration?: string };
 }
 
-async function probeVideo(ffprobe: string, source: string): Promise<MediaInfo> {
+async function probeVideo(
+  ffprobe: string,
+  source: string,
+  signal: AbortSignal,
+): Promise<MediaInfo> {
   const { stdout } = await execFileAsync(
     ffprobe,
     [
@@ -124,7 +145,7 @@ async function probeVideo(ffprobe: string, source: string): Promise<MediaInfo> {
       'json',
       source,
     ],
-    { timeout: 15_000, maxBuffer: 1024 * 1024, windowsHide: true },
+    { timeout: 15_000, maxBuffer: 1024 * 1024, windowsHide: true, signal },
   );
   const output = JSON.parse(stdout) as ProbeOutput;
   const stream = output.streams?.[0];

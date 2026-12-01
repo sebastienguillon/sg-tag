@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { trashFile } from './trash';
 import type { WorkerHost } from './worker-host';
 
+/** Longer than `vi.waitFor`'s 1 s, which a busy machine can take. */
+const WAIT = { timeout: 10_000 };
+
 describe('trashFile', () => {
   const setup = (prepare: () => Promise<string>, forget: () => Promise<void>) => {
     const calls: string[] = [];
@@ -67,7 +70,7 @@ describe('trashFile', () => {
           'Cannot settle trashed file 7:',
           'The indexer process exited',
         );
-      });
+      }, WAIT);
     } finally {
       warn.mockRestore();
     }

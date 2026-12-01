@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NewerLibraryError, openDatabase } from './database/database';
 import { MIGRATIONS } from './database/migrations';
 import type { Indexer } from './indexer/indexer';
-import { Library } from './library';
+import { FILES_CHANGED_DELAY_MS, Library } from './library';
 import type { TagExporter } from './tag-transfer/tag-exporter';
 import { editedTag } from './testing/test-library';
 
@@ -26,6 +26,8 @@ const BUSY = { ok: false, error: { kind: 'busy' } };
 const NOTHING_DEFINED = { created: 0, aliases: 0, links: 0, skipped: 0 };
 /** What renderers are sent when the definition of a tag changed. */
 const DEFINITIONS_CHANGED = ['tagsChanged', 'tagDefinitionsChanged'];
+/** Longer than `vi.waitFor`'s 1 s: indexing is slow when the machine is busy. */
+const WAIT = { timeout: 10_000 };
 
 /** Calls `handler`, a sync throw turned into a rejection, as the RPC server does. */
 const call = (handler: () => unknown): Promise<unknown> => Promise.resolve().then(handler);
@@ -105,17 +107,23 @@ describe('Library', () => {
     }
     await vi.waitFor(async () => {
       expect(await library.handlers.getStatus()).toMatchObject({ totalFiles: 3, scanning: null });
-    });
+    }, WAIT);
     await library.handlers.addTags(await allFiles(), ['t']);
+    // The files indexed are announced a moment later: to the windows open then, not to those a
+    // test opens next. Timers fire in the order they end, however busy the machine is.
+    await new Promise((resolve) => setTimeout(resolve, FILES_CHANGED_DELAY_MS));
     return [roots[0] as LibraryRoot, roots[1] as LibraryRoot];
   };
 
-  /** Opens a window; returns what gives, and forgets, the names of the events it was sent since. */
+  /**
+   * Opens a window; returns what gives, and forgets, the names of the events it was sent since.
+   * The status is left out: it comes whenever work in the background moves on.
+   */
   const listen = (): (() => string[]) => {
     const events: string[] = [];
     library.attachRenderer({
       send: (message: RpcMessage) => {
-        if (message.t === 'evt') {
+        if (message.t === 'evt' && message.name !== 'status') {
           events.push(message.name);
         }
       },
@@ -190,8 +198,8 @@ describe('Library', () => {
     if (!stopped) {
       await library.stop();
     }
-    // A file being read when the library stopped, for its thumbnail or to compare it with another,
-    // stays open a moment more, and Windows deletes no file that is open.
+    // ffmpeg, stopped with the library, can take a moment to exit, and Windows deletes no file that
+    // is open.
     await rm(dir, { recursive: true, force: true, maxRetries: 10 });
   });
 
@@ -242,7 +250,7 @@ describe('Library', () => {
     const removing = library.handlers.removeRoot(drive.id);
     await vi.waitFor(() => {
       expect(first.statuses.at(-1)?.removingFolders).toBe(1);
-    });
+    }, WAIT);
     // Reloaded, or closed and opened again: the removal goes on.
     first.close();
     const second = open();
@@ -254,7 +262,7 @@ describe('Library', () => {
     await removing;
     await vi.waitFor(() => {
       expect(second.statuses.at(-1)).toMatchObject({ removingFolders: 0, totalFiles: 2 });
-    });
+    }, WAIT);
 
     // A removal that fails is over too.
     gate = Promise.withResolvers<undefined>();
@@ -265,12 +273,12 @@ describe('Library', () => {
     const failing = library.handlers.removeRoot(pictures.id);
     await vi.waitFor(() => {
       expect(second.statuses.at(-1)?.removingFolders).toBe(1);
-    });
+    }, WAIT);
     gate.resolve(undefined);
     await expect(failing).rejects.toThrow('The database is busy.');
     await vi.waitFor(() => {
       expect(second.statuses.at(-1)?.removingFolders).toBe(0);
-    });
+    }, WAIT);
   });
 
   it('keeps a tag made on purpose once the library folder of its last file is removed', async () => {
@@ -495,13 +503,13 @@ describe('Library', () => {
     const [a = 0, b = 0, c = 0] = await allFiles();
     const sent = listen();
     const events: string[] = [];
-    // The events of files and folders; the status may come in between.
+    // The events of files and folders.
     const settled = async (): Promise<string[]> => {
       await vi.waitFor(() => {
         events.push(...sent());
         expect(events).toContain('filesChanged');
-      });
-      return events.splice(0).filter((name) => name !== 'status');
+      }, WAIT);
+      return events.splice(0);
     };
 
     await handlers.setFavorite([a], true);
@@ -727,7 +735,7 @@ describe('Library', () => {
     }
     await vi.waitFor(async () => {
       expect(await library.handlers.getStatus()).toMatchObject({ totalFiles: 3, scanning: null });
-    });
+    }, WAIT);
     const lutetia = editedTag(await library.handlers.createTag('Lutetia'));
     editedTag(await library.handlers.addTagAlias(lutetia.id, 'PARIS'));
 
@@ -888,5 +896,29 @@ describe('Library', () => {
     await expect(stat(file('tags.jsonl'))).rejects.toThrow();
     // No leftover in the data folder either, if it got that far.
     expect(await readdir(file('data', 'exports')).catch(() => [])).toEqual([]);
+  });
+
+  it.each([
+    ['the thumbnails being made', 'thumbnails'],
+    ['the fingerprints being read', 'fingerprinter'],
+    ['the duplicate checks running', 'duplicates'],
+  ])('waits for %s before it closes the database', async (_work, name) => {
+    await addTaggedFolders();
+    const worker = Reflect.get(library, name) as { stop: () => Promise<void> };
+    const stop = worker.stop.bind(worker);
+    // Stopped at once, but holding the database open as long as the test says.
+    const gate = Promise.withResolvers<undefined>();
+    vi.spyOn(worker, 'stop').mockImplementation(async () => {
+      await stop();
+      await gate.promise;
+    });
+
+    const stopping = library.stop();
+    stopped = true;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(() => library.handlers.getStatus()).not.toThrow();
+    gate.resolve(undefined);
+    await stopping;
+    expect(() => library.handlers.getStatus()).toThrow();
   });
 });

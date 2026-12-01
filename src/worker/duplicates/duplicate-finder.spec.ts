@@ -2,13 +2,24 @@ import type { DuplicateCheck } from '@shared/model';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crawl, statFiles } from '../indexer/crawler';
+import type * as Fingerprint from '../indexer/fingerprint';
+import { contentHash } from '../indexer/fingerprint';
 import { Reconciler } from '../indexer/reconciler';
 import type { RootRecord } from '../library/roots-repository';
 import type { TestLibrary } from '../testing/test-library';
 import { createTestLibrary } from '../testing/test-library';
 import { DuplicateFinder } from './duplicate-finder';
+
+// The real `contentHash`, unless a test holds a file being read whole.
+vi.mock('../indexer/fingerprint', async (importOriginal) => {
+  const original = await importOriginal<typeof Fingerprint>();
+  return { ...original, contentHash: vi.fn(original.contentHash) };
+});
+
+/** Longer than `vi.waitFor`'s 1 s: the disk is slow when the machine is busy. */
+const WAIT = { timeout: 10_000 };
 
 describe('DuplicateFinder', () => {
   let dir: string;
@@ -52,6 +63,7 @@ describe('DuplicateFinder', () => {
   });
 
   afterEach(async () => {
+    vi.mocked(contentHash).mockReset();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -116,5 +128,42 @@ describe('DuplicateFinder', () => {
 
     expect(await finder.checkLibrary()).toBe(0);
     expect(hashed).toEqual([]);
+  });
+
+  it('stops reading a file whole as it stops, and checks nothing more', async () => {
+    await write('a.jpg', 'same content');
+    await write('b.jpg', 'same content');
+    await scan();
+    const { contentHash: realContentHash } =
+      await vi.importActual<typeof Fingerprint>('../indexer/fingerprint');
+    const read = vi.mocked(contentHash);
+    // a.jpg is read until the finder stops; b.jpg as ever.
+    let signal: AbortSignal | undefined;
+    read.mockImplementation((filePath, given) => {
+      if (path.basename(filePath) !== 'a.jpg') {
+        return realContentHash(filePath, given);
+      }
+      signal = given;
+      return new Promise((_resolve, reject) => {
+        given.addEventListener('abort', () => {
+          reject(given.reason as Error);
+        });
+      });
+    });
+    const checking = finder.check([idOf('a.jpg')]);
+    await vi.waitFor(() => {
+      expect(signal).toBeDefined();
+    }, WAIT);
+
+    await finder.stop();
+    expect(signal?.aborted).toBe(true);
+    await checking;
+    // b.jpg was hashed, not a.jpg: no copy is known.
+    expect(copiesOf('a.jpg')).toEqual([]);
+    expect(hashed).toEqual([]);
+
+    const calls = read.mock.calls.length;
+    await finder.check([idOf('b.jpg')]);
+    expect(read).toHaveBeenCalledTimes(calls);
   });
 });

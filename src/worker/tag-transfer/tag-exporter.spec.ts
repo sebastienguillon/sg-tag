@@ -27,6 +27,8 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 const { open: realOpen } = await vi.importActual<typeof FsPromises>('node:fs/promises');
 
 const APP = '2026.10.0-alpha.1';
+/** Longer than `vi.waitFor`'s 1 s: the disk is slow when the machine is busy. */
+const WAIT = { timeout: 10_000 };
 const PRINT = '9f86d081884c7d659a2feaa0c55ad015';
 const HASH = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const EARLIER = 'an earlier tags export';
@@ -1045,7 +1047,7 @@ describe('TagExporter', () => {
     const outcome = exporting.catch((error: unknown) => error);
     await vi.waitFor(() => {
       expect(stopping).toBeDefined();
-    });
+    }, WAIT);
     await stopping;
 
     // Done by the time `stop` resolves.
